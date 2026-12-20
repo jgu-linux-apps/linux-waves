@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Waves
+GenericName=Radio communication
+GenericName[pl]=Komunikacja radiowa
+Comment=Global push-to-talk radio, world map and SDR spectrum (prototype)
+Comment[pl]=Globalne radio PTT, mapa świata i widmo SDR (prototyp)
+Exec=linux-waves
+Icon=linux-waves
+Terminal=false
+Categories=Network;HamRadio;AudioVideo;GTK;
+Keywords=radio;ptt;walkie-talkie;cb;pmr;frn;mumble;sdr;kiwisdr;spectrum;waterfall;ham;krótkofalarstwo;radiostacja;
+StartupNotify=true
+StartupWMClass=com.jgu.LinuxWaves

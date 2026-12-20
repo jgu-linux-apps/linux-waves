@@ -1,0 +1,92 @@
+# Changelog
+
+## 0.0.6 – 2026-12-20
+
+First public release. Includes 0.0.5, which was not released separately.
+
+### Added
+- OpenWebRX receivers (VHF/UHF): real audio, the real spectrum of the receiver's band and a relative level
+  in dB; mode WFM. Linux Waves tunes only inside the receiver's current band; switching the band is always
+  your click, because it retunes the receiver for every listener.
+- Find receiver: KiwiSDR plus OpenWebRX and WebSDR receivers from receiverbook.de, a type filter, and a
+  search by town (receivers within 150 km of a known place).
+- "What do you want to listen to?": tiles for Airports, Ports, Railway, Radio amateurs, PMR446 and
+  Satellites with the nearest fitting receivers, a "Near:" place, a now-playing bar, "Channels and more…"
+  (fixed international channels, LiveATC tower streams) and a one-time listening note.
+- Tuning dial under the spectrum: radio-style scale with a needle, a knob, mouse-wheel tuning, and a step
+  of 100 Hz to 100 kHz.
+- SCAN (optional): hops between signals in the band shown and stops on the first one heard.
+- Map markers: square for OpenWebRX, hollow diamond for WebSDR.
+
+### Changed
+- The address, frequency, mode and band controls moved under "Advanced"; the receiver panel and the
+  analyser are split by a draggable handle.
+
+## 0.0.5 – not released separately (included in 0.0.6)
+
+### Added
+- Polish radio community catalogue: Polish voice servers grouped by kind (CB radio, PMR, amateur radio,
+  general), each with its source, a **MUMBLE** / **FRN** label, availability and people online (Mumble).
+  Siatka Cieni (Mumble and FRN) and FRN Polska (net "C B") are included and marked as linked to radio.
+- Real spectrum and waterfall from the connected KiwiSDR receiver (separate `W/F` channel, never retried),
+  with dBm scale, peaks and click-to-tune; source label REAL SPECTRUM · KIWISDR / DEMO DATA · SYNTHETIC /
+  ANALYSER OFF; REAL / DEMO tag on the S-meter; analyser switch, dB range and contrast.
+- Radio-gateway safety: the first press of the talk key on a server linked to radio gateways only shows a
+  warning; accepting never transmits; the consent is kept per server; "TX • ON AIR VIA RADIO GATEWAYS"
+  while talking there.
+- FRN client (protocol 2014000), a backend separate from Mumble: log in with your own account, client list,
+  receive, push-to-talk only after the server gives the floor, account request through the FRN system
+  manager. GSM 06.10 codec through libgsm. Password only in the GNOME keyring, on request.
+- Integration tests, skipped unless asked for: real KiwiSDR spectrum; real FRN login (listen only).
+
+### Fixed
+- Waterfall: rows of another width on the same band (seen on a real KiwiSDR after retuning) ended in an
+  endless rebuild (RecursionError). Rows of the old width are dropped, and rows whose length does not match
+  the receiver's FFT size are ignored.
+- FRN: choosing the net after login no longer goes to the demo backend ("join failed: Unknown channel frn:…"
+  in the log). The log now tells how many people are in the net, whether any voice came, whether the server
+  gave the floor, and how much speech the session received (counts only, no names).
+- The talk key was released about 0.5 s after the mouse button went down (click gesture time-out); it now
+  stays keyed until release.
+- An honest message when a KiwiSDR receiver ends the session because of its per-user time limit.
+- Map: land crossing the date line (Russia, Wrangel Island, Fiji, Antarctica) drew a band across the whole
+  map.
+- Map: voice servers disappeared under the many receivers; they are now drawn on top and win a click.
+- Map: a server without a check result, an unreachable server and an FRN server all showed "0 users"; they
+  now show *status unknown*, *not reachable* and *FRN • reachable*, and the details name the protocol.
+- Map: a selected demo station lingered after the live data replaced the demo stations.
+- Status bar: an FRN session was labelled "Mumble".
+- FRN dialog: the registration page had no fields to fill in.
+
+### Changed
+- FRN registration checks the operator name rules of the FRN system before sending (`CALLSIGN, Name`: call
+  sign in capitals, name capitalised) and suggests a fixed name; the `NOK` answer is explained (the reason
+  comes by e-mail). A call sign is now required for a new account; the call sign field turns what you type
+  into capitals.
+- FRN account form: the city alone is enough (“Gdynia”); the district (“Kraków - Nowa Huta”) is optional.
+- The planned RADIO BRIDGE tab and its empty placeholder module were removed; the top bar has four tabs
+  (WORLD PTT, WORLD SDR, WORLD MAP, AUDIO CONTROL). Gateway safety for TALK is unchanged.
+- Package depends on `libgsm1` and `gir1.2-secret-1`.
+- The package description and README no longer say that nothing goes over radio: on gateway-linked servers
+  it can, and the app warns first.
+
+### Known limitations
+- FRN has not yet been tested with a real FRN server and account. The ending of a transmission (`RX0` as
+  in SvxLink vs `TX0` in the published description) and which account system FRN Polska uses are not
+  confirmed.
+- Voice servers without a known city (the Polish radio servers among them) are listed in the catalogue but
+  not shown on the map.
+- The channel header (active stations, latency, server EU-AMS-01) stays demo until a server is connected.
+
+## 0.0.4
+- Live map: real Mumble voice servers with people online and public KiwiSDR receivers; servers in Poland
+  (Warszawa) and the USA (Boston).
+
+## 0.0.3
+- Real conversations in WORLD PTT over Mumble (Opus, push-to-talk, certificate pinning); real KiwiSDR audio.
+
+## 0.0.2
+- KiwiSDR receiver finder and audio, Polish / English, favourites, light / dark app icon, map projection fix.
+
+## 0.0.1
+- First demo: channels, world map, synthetic spectrum and waterfall, push-to-talk key, Aurora themes.

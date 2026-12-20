@@ -1,0 +1,15 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: linux-waves
+Source: https://github.com/jgu-linux-apps/linux-waves
+
+Files: *
+Copyright: 2026 JGu
+License: LinuxWaves-Freeware-NoMods
+ Free to use and to redistribute unmodified, free of charge.
+ Modification is not allowed. Full text: /usr/share/doc/linux-waves/LICENSE
+
+Files: resources/maps/world.json
+Copyright: Natural Earth (public domain); world-atlas 2013-2019 Michael Bostock
+License: public-domain and ISC
+ Country outlines from Natural Earth (public domain), converted from the
+ world-atlas TopoJSON (ISC license, see resources/maps/LICENSE.world-atlas).

@@ -1,0 +1,138 @@
+"""User settings in ~/.config/linux-waves/settings.json (atomic write, tolerant read)."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import tempfile
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+
+THEMES = ("dark", "light", "system")
+
+
+@dataclass
+class Settings:
+    theme: str = "dark"            # Aurora Dark by default, independent of GNOME
+    language: str = "system"       # system | pl | en (applied at start-up)
+    sdr_address: str = ""          # last receiver (KiwiSDR or OpenWebRX) typed by the user (never discovered automatically)
+    sdr_frequency_khz: float = 7145.0
+    sdr_mode: str = "AM"
+    map_live_data: bool = True              # map shows real voice servers + KiwiSDR (downloads at start-up)
+    analyzer_enabled: bool = True           # spectrum/waterfall; real data from a connected KiwiSDR
+    spec_db_top: float = -30.0              # display range of the analyser (dBm) for real data
+    spec_db_bottom: float = -125.0
+    spec_contrast: float = 1.0              # waterfall gamma: <1 brighter weak signals, >1 darker
+    mic_monitor: bool = False                # live microphone level (read only), off until the user enables it
+    dock_icon_follows_theme: bool = True     # light/dark launcher icon, updated only while running
+    last_channel: str = "world-01"
+    ptt_username: str = ""         # name shown on Mumble servers; generated (LW-1234) on first connect
+    ptt_server: str = ""           # host:port of the last Mumble server (never connected to automatically)
+    rf_bridge_ack: list = field(default_factory=list)   # host:port of radio-linked servers the user accepted
+    home_place: str = ""           # v0.0.6: "where you are" for nearby receivers (a city the user picked)
+    home_lat: float | None = None
+    home_lon: float | None = None
+    listen_notice_ack: bool = False  # v0.0.6: user read the note on listening to non-public radio (OpenWebRX)
+    sdr_advanced: bool = False       # v0.0.6: manual receiver controls unfolded
+    tune_step_hz: int = 1000         # v0.0.6: tuning dial step
+    scan_sensitivity: str = "medium"  # v0.0.6: scan stops at a signal this far above the noise (low/medium/high)
+    sdr_split: int = 0               # v0.0.6: height of the receiver panel the user dragged (0 = natural)
+    frn_email: str = ""            # FRN account (the password is kept only in the GNOME keyring)
+    frn_callsign: str = ""
+    frn_name: str = ""
+    frn_country: str = "Poland"
+    frn_city: str = ""
+    mic_level: int = 70
+    speaker_level: int = 80
+    noise_gate: bool = True
+    echo_cancel: bool = True
+    window_width: int = 1560
+    window_height: int = 900
+    window_maximized: bool = False
+
+    def sanitized(self) -> "Settings":
+        if self.theme not in THEMES:
+            self.theme = "dark"
+        if self.language not in ("system", "pl", "en"):
+            self.language = "system"
+        self.sdr_frequency_khz = max(0.0, min(6_000_000.0, float(self.sdr_frequency_khz)))
+        if self.sdr_mode not in ("AM", "AMN", "USB", "LSB", "CW", "FM", "WFM"):
+            self.sdr_mode = "AM"
+        self.ptt_username = str(self.ptt_username).strip()[:64]
+        if self.scan_sensitivity not in ("low", "medium", "high"):
+            self.scan_sensitivity = "medium"
+        if self.tune_step_hz not in (100, 1000, 5000, 9000, 10000, 12500, 25000, 100000):
+            self.tune_step_hz = 1000
+        try:
+            self.sdr_split = max(0, min(4000, int(self.sdr_split)))
+        except (TypeError, ValueError):
+            self.sdr_split = 0
+        try:
+            lat, lon = float(self.home_lat), float(self.home_lon)          # type: ignore[arg-type]
+            ok = -90 <= lat <= 90 and -180 <= lon <= 180
+        except (TypeError, ValueError):
+            ok = False
+        if ok:
+            self.home_lat, self.home_lon = lat, lon
+            self.home_place = str(self.home_place or "").replace("\n", " ").strip()[:80]
+        else:
+            self.home_lat = self.home_lon = None
+            self.home_place = ""
+        for name, limit in (("frn_email", 120), ("frn_callsign", 20), ("frn_name", 40), ("frn_country", 60),
+                            ("frn_city", 80)):
+            setattr(self, name, str(getattr(self, name) or "").replace("\n", " ").strip()[:limit])
+        acks = self.rf_bridge_ack if isinstance(self.rf_bridge_ack, list) else []
+        self.rf_bridge_ack = list(dict.fromkeys(str(a)[:300] for a in acks if isinstance(a, str) and a))[:100]
+        try:
+            top, bottom = float(self.spec_db_top), float(self.spec_db_bottom)
+            contrast = float(self.spec_contrast)
+        except (TypeError, ValueError):
+            top, bottom, contrast = -30.0, -125.0, 1.0
+        top, bottom = max(-80.0, min(0.0, top)), max(-160.0, min(-40.0, bottom))
+        if top - bottom < 20:
+            top, bottom = -30.0, -125.0
+        self.spec_db_top, self.spec_db_bottom = top, bottom
+        self.spec_contrast = max(0.4, min(2.5, contrast))
+        self.mic_level = max(0, min(100, int(self.mic_level)))
+        self.speaker_level = max(0, min(100, int(self.speaker_level)))
+        self.window_width = max(1000, min(8000, int(self.window_width)))
+        self.window_height = max(640, min(5000, int(self.window_height)))
+        return self
+
+
+class SettingsStore:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def load(self) -> Settings:
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return Settings()
+        except (OSError, ValueError) as exc:
+            log.warning("Settings unreadable (%s), using defaults", exc)
+            return Settings()
+        if not isinstance(raw, dict):
+            return Settings()
+        known = {f.name for f in fields(Settings)}
+        try:
+            return Settings(**{k: v for k, v in raw.items() if k in known}).sanitized()
+        except (TypeError, ValueError) as exc:
+            log.warning("Settings invalid (%s), using defaults", exc)
+            return Settings()
+
+    def save(self, settings: Settings) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".settings-", suffix=".json")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(asdict(settings), f, indent=2)
+            os.replace(tmp, self.path)
+        except OSError:
+            log.exception("Could not save settings")
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass

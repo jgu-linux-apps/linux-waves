@@ -1,0 +1,330 @@
+# Linux Waves
+
+**Global Radio Communication & SDR Platform** for Ubuntu GNOME, part of the JGu Linux Apps series.
+
+Linux Waves looks and behaves like a modern radio station: push-to-talk channels, a world map of stations
+and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk) key.
+
+> **Version 0.0.6: VHF/UHF receivers and "What do you want to listen to?"** Linux Waves now also listens
+> to **OpenWebRX** receivers (airband, marine VHF, railway, PMR446, 2 m / 70 cm), picks receivers for you by
+> what you want to hear (**Airports, Ports, Railway, Radio amateurs, PMR446, Satellites**) and by the place
+> you live, and tunes with a flat **radio dial and knob** (mouse wheel too) and an optional **SCAN** that
+> stops on the first signal it hears. It includes everything from 0.0.5: the Polish radio community
+> catalogue, the real KiwiSDR spectrum, the radio-gateway warning and the FRN client.
+>
+> Linux Waves itself never keys a radio. On servers linked to **radio gateways** (Siatka Cieni, FRN networks)
+> other people's gateways can put your voice **on air**: the app says so and asks before your first
+> transmission there. Demonstration data is always labelled as such (see *Real or demo?* below).
+
+| Aurora Dark | Aurora Light |
+|---|---|
+| ![WORLD PTT with the live map](docs/screenshots/world-ptt-live-map-pl.png) | ![Live map, Aurora Light](docs/screenshots/world-map-live-light-pl.png) |
+| ![Aurora Dark](docs/screenshots/aurora-dark.png) | ![Aurora Light](docs/screenshots/aurora-light.png) |
+| ![WORLD SDR, Polish](docs/screenshots/world-sdr-kiwisdr-pl.png) | ![WORLD SDR, English](docs/screenshots/world-sdr-kiwisdr-light.png) |
+
+| ![Find receiver](docs/screenshots/find-receiver-pl.png) | ![Real spectrum from a public KiwiSDR](docs/screenshots/world-sdr-real-spectrum-pl.png) |
+
+*The live-map screenshots (v0.0.5) show the real voice servers and public receivers; the real-spectrum
+screenshot is connected to the public receiver HG5ACZ (7.1 MHz). The other two WORLD SDR screenshots are
+connected to a local test receiver (127.0.0.1).*
+
+## New in v0.0.5
+
+- **Polish radio community** (left column and *Find a voice server*): a hand-checked catalogue of Polish
+  voice servers grouped by kind (CB radio, PMR, amateur radio, general), each with its source, protocol
+  label **MUMBLE** or **FRN**, availability and the number of people online (Mumble only). Servers linked to
+  radio gateways carry a 📡 mark.
+- **Real spectrum and waterfall** in WORLD SDR: while a KiwiSDR receiver is connected, the spectrum and
+  waterfall come from that receiver (dBm scale, frequency axis of the receiver's span, peaks; click to tune).
+  The view says where its data comes from: **REAL SPECTRUM · KIWISDR**, **DEMO DATA · SYNTHETIC** or
+  **ANALYSER OFF**, and the S-meter is tagged **REAL** or **DEMO**. The spectrum toolbar has the analyser
+  switch and a dB range / contrast menu. When a receiver ends the session (its per-user time limit), the app says so.
+- **Radio-gateway safety**: on a server linked to radio gateways the first press of **MÓW** only shows a
+  warning (with a link to the network's rules). *I understand* never transmits; the next press talks, and
+  the consent is kept for that server only. While talking there the key shows **TX • ON AIR VIA RADIO
+  GATEWAYS**.
+- **FRN client** (Free Radio Network, protocol 2014000): *FRN login…* in the catalogue opens a dialog to
+  log in with **your own** FRN account, or to request a free account (the dialog shows exactly which fields
+  are sent where, and sends them only when you click). You hear the net through the speakers, see who is
+  connected, and talk with push-to-talk: the microphone opens only while the key is held **and** after the
+  FRN server gave you the floor. The password is kept only in the **GNOME keyring**, and only if you ask.
+  See *FRN: what is and is not verified* below.
+- **Talk key fix**: holding the mouse button on **MÓW** keeps talking until you release it (0.0.4 released
+  it after about 0.5 s because of a click gesture's time-out).
+- **Map**: voice servers are drawn above the receivers and win a click on the same spot; each shows its
+  protocol and an honest state (*status unknown*, *not reachable*, *FRN • reachable*) instead of
+  "0 users"; land crossing the date line (Russia, Fiji) no longer draws a band across the whole map.
+
+## New in v0.0.6: OpenWebRX receivers (VHF/UHF)
+
+KiwiSDR covers 0–30 MHz. Airband (118–137 MHz AM), marine VHF (156–162 MHz), railway (~150 MHz) and other
+local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** receivers.
+
+- **WORLD SDR – OpenWebRX**: type a receiver address (e.g. `https://sdr.example.org/`) or pick one in
+  *Find receiver*. Linux Waves asks the address for its OpenWebRX `status.json`; a KiwiSDR answers no, and
+  the KiwiSDR adapter takes over as before. Real audio (IMA ADPCM or plain PCM, 12 kHz; WFM 48 kHz), the
+  real spectrum of the receiver's band, and the signal level in **dB relative to the receiver** (never dBm,
+  no S units: OpenWebRX levels are not calibrated). New mode **WFM**.
+- **One tuner for everybody**: an OpenWebRX receiver is on one of its owner's bands at a time, and every
+  listener hears a slice of that band. Linux Waves tunes only inside the current band. *Switch band* is a
+  separate button because it retunes the receiver for every listener. If someone else switches the band,
+  the panel says so.
+- **Find receiver**: the KiwiSDR list plus the OpenWebRX and WebSDR receivers from **receiverbook.de**, with
+  a type filter. receiverbook.de gives no bands and no user counts; *Bands* asks that one receiver.
+  WebSDR receivers use their own browser protocol: they open in the web browser.
+- **Map**: diamond = KiwiSDR, square = OpenWebRX, hollow diamond = WebSDR.
+- **What do you want to listen to?** Six tiles in WORLD SDR: **Airports**, **Ports**, **Railway**,
+  **Radio amateurs**, **PMR446** and **Satellites**, and a **Near:** place (any town with an airport nearby,
+  from OurAirports, public domain). A tile lists the receivers nearest to you that have a band for it,
+  ones known to fit first; *Check* asks one receiver for its bands, *Listen* connects. A tile lights up
+  green when the connected receiver's band covers it. While connected, the receiver's row says
+  **you are listening**, offers **Switch to <band>**, or says **connected, other band**; the app never
+  switches a band by itself.
+- **Now playing** bar: category, band, frequency, mode and level of what you hear, with *Disconnect*.
+  The address, frequency, mode and band controls are under **Advanced**. The receiver panel and the
+  analyser are split by a handle you can drag.
+- **Channels and more…**: quick channels that are fixed internationally (marine channel 16, 121.500 MHz,
+  PMR446, IARU calling, ISS) and, for airports, the live tower streams of LiveATC (opens LiveATC's page in
+  the browser).
+- **Tuning dial** under the spectrum: a flat radio-style scale with a red needle where you listen, a knob
+  you turn by dragging, and the mouse wheel over the spectrum or the dial (Shift = 10 steps). **STEP** from
+  100 Hz to 100 kHz. Tuning stays inside the receiver's current band.
+- **SCAN** (optional, off until you press it): hops from signal to signal in the band shown and stops on the
+  first one it hears (sensitivity low / medium / high: 15 / 10 / 6 dB above the noise). Press again for the
+  next one; turning the knob stops it. It uses the spectrum the receiver already sends and never switches
+  the band.
+- **Listening note** (shown once): you may listen, but in Poland (Prawo komunikacji elektronicznej, secrecy
+  of communications) you must not record, publish, pass on or use messages not meant for you. Linux Waves
+  records nothing.
+
+## Real or demo?
+
+| Part | Real | Demo (labelled) |
+|---|---|---|
+| WORLD PTT channels and users | after **Connect** to a Mumble or FRN server | before connecting |
+| Voice (talk / listen) | Mumble and FRN, over the internet | demo: nothing is sent |
+| Map | voice servers (approximate city) and public KiwiSDR receivers, when *Live data on the map* is on | stations and links when it is off |
+| WORLD SDR audio and S-meter | connected KiwiSDR receiver (tag **REAL**) | without a receiver (tag **DEMO**) |
+| Spectrum and waterfall | connected KiwiSDR receiver (**REAL SPECTRUM · KIWISDR**) | otherwise (**DEMO DATA · SYNTHETIC**) |
+| Channel header "active stations / latency / server EU-AMS-01" | – | always demo until a server is connected |
+
+## FRN: what is and is not verified
+
+- The protocol was implemented from the published FRN protocol description (freeradionetwork.eu) and
+  checked against SvxLink's GPL client as a reference (no code copied).
+- **Not yet verified with a real FRN server and account.** Until it is, treat FRN as a preview.
+- FRN servers belong to different account systems: the dialog registers with
+  `sysman.freeradionetwork.eu` (the system used by Siatka Cieni); FRN Polska may need an account from its
+  own operator. If the login is refused, ask the server's operator where to register.
+- A new FRN account needs an operator name like `SP2ABC, Jan`: a call sign in capitals (without a licence,
+  a nickname such as `JAN`) and the name with a capital first letter. The dialog checks this before
+  sending and suggests a fixed name; a refused registration (`NOK`) is explained by e-mail.
+- How a transmission is ended (`RX0`, as SvxLink does, versus `TX0` in the published description) is not
+  confirmed on a real server.
+- The availability check of an FRN server only tells whether its port answers; FRN reports who is
+  connected only after login.
+
+## New in v0.0.4
+
+- **Live map** (on by default, Settings → Map → *Live data on the map*): green dots are the voice servers of
+  the list at their operator's city (approximate), with the number of people online now; amber diamonds
+  are the public KiwiSDR receivers. Click a server → **Connect and talk**, a receiver → **Connect and
+  listen**. Demo stations and the illustrative links are gone from the live map; the tower button refreshes
+  both lists. Switched off, the map is the old demo without any network use.
+- **More voice servers**: *Złomformatyk.pl Voice HQ* (Warszawa, Polish community, usually quiet) and the
+  **Free Software Foundation** (Boston, USA; the *Free Space* room is open for everyone). No open server in
+  the UK was found: the UK radio-amateur server (BrandMeister) needs a password; add it yourself if you
+  have one.
+
+## New in v0.0.3
+
+- **Talk for real (WORLD PTT over Mumble)**: the **Connect** button above the channel list opens **Find a
+  voice server**: a short list of public servers checked by hand (open without a password: Disroot, the
+  French radio amateurs of DHRS, the talkkonnect community, Freifunk, Debian, EmacsConf) with the number of
+  people online right now, plus a field for **any other server address** (and its password, which is never
+  saved). Pick your name (default `LW-1234`; radio amateurs use their callsign) and press **Connect**.
+- The left column then shows the **server's real channels** (sub-channels marked with `·`) and **the people
+  in your channel**; click a channel to move there. Whoever is talking is shown as **TX**, the radio state
+  turns to **RX • MUMBLE**, the speaker meter moves and the status bar names who talks.
+- **Hold MÓW or Space to talk**: the microphone opens only while the key is held, is encoded with **Opus**
+  (20 ms frames, 40 kbit/s) and sent to the server; releasing sends an end-of-speech marker. All safety
+  rules of the demo still apply: release, focus loss, switching channel, closing the window and the 60 s
+  time-out always end talking. **Noise Gate** and **Echo Cancel** now really work (WebRTC noise
+  suppression and echo cancelling, when `gstreamer1.0-plugins-bad` is installed); the microphone slider is
+  the talk gain.
+- Voices of several people are mixed; each has a 40 ms jitter buffer.
+- **Certificates**: servers with a public certificate are verified normally; a self-signed certificate
+  (common on community servers) is trusted on first use and pinned, and a later change is refused.
+- Clear errors: server full, password needed, name in use, unreachable, connection lost, removed.
+- **Disconnect** returns to the demo channels. Nothing connects automatically at start-up.
+
+## New in v0.0.2
+
+- **Find receiver** (🔍 next to the address, or the tower button on the map): the public list of about 800
+  KiwiSDR receivers with search, *nearest first* / *most free places* / *name* sorting, a *only with free
+  places* and a *covers this frequency* filter, distance in km and **Connect** on each row. On the map the
+  real receivers replace the demo SDR markers (amber diamonds, dimmed when full); click one → **Connect and
+  listen**. Distances are measured from your time zone's main city (no location service).
+- **WORLD SDR – KiwiSDR**: or type a receiver address (`host` or `host:port`, default port 8073), press
+  **Connect**. Linux Waves reads the receiver's `/status` first (name, location, users, frequency range) and
+  does not connect when all its channels are taken. Then it opens the audio stream: frequency in kHz,
+  AM / AMN / USB / LSB / CW / FM, band shortcuts, real signal strength in dBm on the S-meter, a live marker on
+  the map, clear states (checking, connecting, connected, receiver busy, error) and a clean disconnect.
+  Saved receivers (☆) keep their last frequency and mode. Password-protected receivers are not supported yet.
+- **Polish / English**: every visible text is translatable; Settings → Language (System, Polski, English),
+  applied after a restart.
+- **Favourite channels**: star any channel; favourites are kept in `~/.local/share/linux-waves/userdata.json`.
+- **Audio** through GStreamer (PipeWire on Ubuntu): received audio plays on the default output; the speaker
+  slider is Linux Waves' own volume. **Mic level monitor** (Audio Control, off by default) shows the real
+  microphone level; nothing is recorded, stored or sent.
+- **Tab tips**: hovering WORLD PTT / WORLD SDR / WORLD MAP / … explains what you can do there.
+- **Map fix**: coastlines were drawn too far south (since v0.0.1); stations and land now share one
+  projection, checked by a test.
+- **Light / dark app icon** following GNOME's colour scheme, switched inside the app while it runs (see Files).
+
+## Features (since v0.0.1)
+
+- **Top bar**: logo, WORLD PTT / WORLD SDR / WORLD MAP / AUDIO CONTROL navigation, global
+  RX / TX / OFFLINE status, themed title bar.
+- **Channels**: public, private and favourite channels with search; active users with country flags and status.
+- **Global Radio Map**: offline vector world map (Natural Earth). PTT stations (green) and SDR receivers
+  (amber) are told apart in the legend; dashed lines are illustrative demo links. Drag to pan, scroll / `+` `−`
+  / pinch to zoom, arrow keys, click a station for details, *whole world* and *centre on selection* buttons.
+- **Radio Spectrum**: SPECTRUM (trace + waterfall) and WATERFALL views, dB and MHz scales, marked frequency
+  with passband per mode (AM, FM, USB, LSB, CW), click to move the marker. Data is synthetic and labelled so.
+- **Radio Control**: physical-looking PTT key. Hold the mouse button or **Space** to talk (demo).
+  IDLE → TX → simulated RX reply → IDLE. Release always ends TX; losing window focus, switching channel,
+  closing the window and a 60 s transmit time-out end it too.
+- **Audio Control**: playback volume, mic level monitor; since v0.0.3 microphone level (talk gain), Noise
+  Gate and Echo Cancel act on the Mumble voice.
+- **Aurora Dark / Aurora Light** themes, switched live in Settings, independent of the GNOME theme
+  (a third option follows the system).
+
+## Requirements
+
+Ubuntu 26.10 (GNOME 51, Wayland) or any system with Python ≥ 3.12, GTK 4, libadwaita ≥ 1.6, PyGObject,
+pycairo, websockets ≥ 13, GStreamer 1.x (base + good plugins), libopus (Mumble voice codec), libgsm (FRN voice
+codec, GSM 06.10) and libsecret's GObject bindings (FRN password in the GNOME keyring). The codecs are loaded
+with ctypes; no protobuf, Mumble or FRN library is needed. The .deb pulls all of these in:
+
+```bash
+sudo apt install python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1 python3-websockets gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire libopus0 libgsm1 gir1.2-secret-1
+```
+
+Optional: `gstreamer1.0-plugins-bad` for noise suppression and echo cancelling while talking. Without
+GStreamer the app still starts; WORLD SDR and the voice server then say that audio is not available. Without
+libgsm the FRN client says that its codec is missing; without the keyring the FRN password is simply not
+remembered.
+
+No telemetry. Accounts only where a network needs one (FRN), and only your own.
+
+## Install and remove
+
+Download `linux-waves_0.0.6_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
+
+```bash
+sudo apt install ./linux-waves_0.0.6_all.deb
+```
+
+```bash
+sudo apt remove linux-waves
+```
+
+Removing the package leaves your own files (settings, favourites, cache, log; see *Files*). To delete them
+as well:
+
+```bash
+rm -rf ~/.config/linux-waves ~/.local/share/linux-waves ~/.cache/linux-waves
+```
+
+A saved FRN password stays in the GNOME keyring until you remove it: open **Passwords and Keys**
+(seahorse) and delete *Linux Waves – FRN (…)*, or untick *Remember the password* and log in once.
+
+## Run from source
+
+```bash
+./linux-waves
+```
+
+## Build the .deb
+
+```bash
+packaging/build_deb.sh        # -> dist/linux-waves_0.0.6_all.deb
+```
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| Space (hold) | Push to talk (not while typing in a text field) |
+| Ctrl+, | Settings |
+| F1 | Help / About |
+| Ctrl+Q | Quit |
+| Map: arrows, `+`, `−`, Esc | Pan, zoom, clear selection |
+
+## Files
+
+| What | Where |
+|---|---|
+| Settings (theme, language, last receiver) | `~/.config/linux-waves/settings.json` |
+| Settings: your name on voice servers, last server | `~/.config/linux-waves/settings.json` |
+| Settings: FRN e-mail, call sign, name, country, city (never the password); radio-gateway consents | `~/.config/linux-waves/settings.json` |
+| FRN password (only with *Remember the password*) | GNOME keyring, item *Linux Waves – FRN (e-mail)* |
+| Favourites, saved receivers, added voice servers, pinned server certificates | `~/.local/share/linux-waves/userdata.json` |
+| Log | `~/.cache/linux-waves/linux-waves.log` |
+| Public receiver list (cache, 30 min) | `~/.cache/linux-waves/kiwisdr-directory.json` |
+| Light/dark launcher icon (optional) | `~/.local/share/icons/hicolor/scalable/apps/linux-waves.svg` |
+
+The launcher icon file is the one place outside the Linux Waves folders: GNOME has no light/dark variant for
+app icons, so while Linux Waves runs it copies the matching icon there when the GNOME colour scheme changes.
+It never overwrites a file it did not write; set `"dock_icon_follows_theme": false` in `settings.json` to
+turn it off (delete the file to return to the default icon). Nothing keeps running after the window is
+closed: the receiver connection, audio and microphone meter stop with the app.
+
+## Network use
+
+- **Receiver list**, only when you open *Find receiver* or press the map's tower button: one download of
+  `http://rx.linkfanel.net/kiwisdr_com.js`, the machine-readable copy of kiwisdr.com/public made for map
+  tools (about 0.9 MB). It is cached for 30 minutes in `~/.cache/linux-waves/kiwisdr-directory.json`.
+  kiwisdr.com/public itself has a browser check, which Linux Waves does not try to get around.
+- **Receiver**, only when you press **Connect**: one HTTP request to `http://<receiver>/status` and one
+  WebSocket audio stream (`/kiwi/<ts>/SND`, older firmware `/<ts>/SND`) until you disconnect or quit.
+
+- **Live map** (when on): at start-up and on the map's refresh button, the UDP ping of the voice servers on
+  the list and the receiver-list download described here.
+- **Voice server list**, while *Find a voice server* is open: one 12-byte UDP "ping" to each server on
+  that list (the same request the official Mumble client sends for its server list), answered with the
+  number of users. The official Mumble public list (publist.mumble.info) answers only the Mumble client
+  itself, so Linux Waves does not use it.
+- **Voice server**, only when you press **Connect**: one TLS connection to the server (default port 64738)
+  until you disconnect or quit. Your voice travels inside it, only while you hold the talk key. The server
+  sees your chosen name and your IP address, like with any Mumble client.
+
+- **Spectrum** (WORLD SDR, while connected and the analyser is on): one more WebSocket to the same
+  receiver (`/kiwi/<ts>/W/F`), never retried when the receiver refuses it.
+- **FRN server**, only when you press *Log in and listen*: one TCP connection (port 10024) to the chosen
+  server, carrying your FRN e-mail, password, call sign, name, country and city as the FRN protocol requires,
+  until you disconnect or quit. One login attempt, no automatic reconnect. The availability check of the
+  catalogue only opens and closes a TCP connection.
+- **FRN registration**, only when you click *Send registration*: one TCP connection to
+  `sysman.freeradionetwork.eu:10025` with the fields the dialog shows.
+
+- **OpenWebRX list** (v0.0.6), together with the KiwiSDR list: one download of `https://www.receiverbook.de/map`;
+  only the receiver array is kept, for 30 minutes, in `~/.cache/linux-waves/receiverbook.json`.
+- **OpenWebRX receiver** (v0.0.6), only when you press **Connect** (or *Bands* in the finder): one HTTP
+  request to `<receiver>/status.json` and, on Connect, one WebSocket (`<receiver>/ws/`) carrying audio,
+  spectrum and level until you disconnect, the receiver's session limit ends it, or you quit.
+
+Downloading the list contacts no receiver. No account, no telemetry. Please respect each receiver
+owner's time limit and user limit.
+
+## Documentation
+
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version.
+
+## License
+
+Freeware, no modifications. See [LICENSE](LICENSE). Map data: Natural Earth (public domain) via
+world-atlas (ISC).
+
+Created by: JGu. Supported by Claude.

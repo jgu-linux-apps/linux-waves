@@ -1,0 +1,255 @@
+/* Linux Waves layout rules. Colours come only from the active palette file (@lw_*). */
+
+window.lw-window, window.lw-window .lw-root {
+  background-color: @lw_bg;
+  color: @lw_text;
+  font-family: "Ubuntu Sans", "Cantarell", sans-serif;
+}
+
+/* ---------- top bar (themed title bar) ---------- */
+headerbar.lw-topbar {
+  min-height: 66px;
+  background-color: @lw_bg2;
+  background-image: linear-gradient(180deg, alpha(@lw_panel2, .9), @lw_bg2);
+  box-shadow: inset 0 -1px @lw_border;
+  color: @lw_text;
+  padding: 0 6px;
+}
+headerbar.lw-topbar:backdrop { background-image: none; background-color: @lw_bg2; }
+headerbar.lw-topbar windowcontrols button { color: @lw_text_dim; }
+headerbar.lw-topbar windowcontrols button:hover { color: @lw_text; background: alpha(@lw_text, .08); }
+.lw-brand-title { font-size: 21px; font-weight: 800; letter-spacing: 1px; color: @lw_text; }
+.lw-brand-sub { font-size: 12px; color: @lw_text_dim; letter-spacing: .3px; }
+
+.lw-tabs { background: alpha(@lw_panel, .6); border: 1px solid @lw_border; border-radius: 10px; padding: 3px; }
+button.lw-tab {
+  min-height: 46px; padding: 0 22px; border-radius: 8px; background: none; box-shadow: none;
+  color: @lw_text_dim; font-weight: 700; font-size: 13px; letter-spacing: .4px;
+}
+button.lw-tab image { color: @lw_text_dim; -gtk-icon-size: 20px; }
+button.lw-tab:hover { background: alpha(@lw_accent, .08); color: @lw_text; }
+button.lw-tab:checked {
+  background-image: linear-gradient(180deg, alpha(@lw_accent_strong, .55), alpha(@lw_accent_strong, .22));
+  color: @lw_text; box-shadow: inset 0 0 0 1px alpha(@lw_accent, .65), inset 0 -2px @lw_accent;
+}
+button.lw-tab:checked image { color: @lw_accent; }
+
+.lw-status-pill { padding: 6px 12px; border-radius: 999px; font-weight: 800; letter-spacing: .5px; font-size: 13px; }
+.lw-status-pill.rx, .lw-status-pill.idle { color: @lw_green; }
+.lw-status-pill.tx { color: @lw_red; background: alpha(@lw_red, .12); }
+.lw-status-pill.offline { color: @lw_text_faint; }
+.lw-dot { min-width: 10px; min-height: 10px; border-radius: 99px; background: currentColor; }
+
+/* ---------- generic panels ---------- */
+.lw-panel {
+  background-color: @lw_panel;
+  background-image: linear-gradient(180deg, alpha(@lw_panel2, .55), alpha(@lw_panel, 0));
+  border: 1px solid @lw_border;
+  border-radius: 10px;
+}
+.lw-panel-title { font-size: 16px; font-weight: 800; letter-spacing: .6px; color: @lw_text; }
+.lw-section {
+  font-size: 13px; font-weight: 700; letter-spacing: .4px; color: @lw_text; padding: 8px 12px;
+  background: none; border-radius: 0; box-shadow: none; min-height: 0;
+}
+.lw-section image.lw-section-icon { color: @lw_accent; }
+.lw-section.private image.lw-section-icon { color: @lw_amber; }
+.lw-section.fav image.lw-section-icon { color: @lw_amber; }
+button.lw-section:hover { background: alpha(@lw_accent, .06); }
+/* v0.0.5: POLISH RADIO COMMUNITY, server catalogue */
+.lw-section.polish { color: @lw_text; background-image: linear-gradient(90deg, alpha(#dc143c, .14), transparent 70%); }
+.lw-small { font-size: 11px; }
+.lw-more { font-size: 12px; color: @lw_accent; padding: 2px 6px; min-height: 22px; }
+.lw-rf-linked { color: @lw_amber; }
+row.lw-cat-region label { color: @lw_accent; font-size: 13px; }
+row.lw-cat label { font-size: 11px; }
+row.lw-cat-special label { color: @lw_amber; }
+togglebutton.lw-pl-quick:checked { background: alpha(#dc143c, .25); box-shadow: inset 0 0 0 1px alpha(#dc143c, .6); }
+.lw-star:checked image, .lw-star image { color: @lw_amber; }
+.lw-sep { background-color: @lw_border; min-height: 1px; min-width: 1px; }
+.lw-label-dim { color: @lw_text_dim; }
+.lw-label-faint { color: @lw_text_faint; }
+.lw-caps { font-size: 12px; font-weight: 700; letter-spacing: .6px; color: @lw_text_dim; }
+.lw-demo-tag {
+  font-size: 10px; font-weight: 800; letter-spacing: 1px; padding: 2px 7px; border-radius: 4px;
+  color: @lw_amber; background: alpha(@lw_amber, .12); border: 1px solid alpha(@lw_amber, .35);
+}
+.lw-demo-tag.off { color: @lw_text_dim; background: alpha(@lw_text_dim, .10); border-color: alpha(@lw_text_dim, .3); }
+.lw-smeter-value.demo { opacity: .72; }
+.lw-demo-tag.live { color: @lw_green; background: alpha(@lw_green, .12); border-color: alpha(@lw_green, .4); }
+
+/* channel lists */
+list.lw-list, list.lw-list > row { background: none; color: @lw_text; }
+list.lw-list > row { padding: 0; border-radius: 6px; margin: 1px 4px; min-height: 34px; }
+list.lw-list > row:hover { background-color: alpha(@lw_accent, .07); }
+list.lw-list > row:selected, list.lw-list > row.lw-current {
+  background-image: linear-gradient(90deg, alpha(@lw_accent_strong, .45), alpha(@lw_accent_strong, .18));
+  box-shadow: inset 0 0 0 1px alpha(@lw_accent, .55);
+}
+list.lw-list > row:focus-visible { outline: 2px solid alpha(@lw_accent, .7); outline-offset: -2px; }
+.lw-row-name { font-size: 14px; font-weight: 600; }
+.lw-row-count { font-size: 13px; color: @lw_text_dim; font-feature-settings: "tnum"; }
+.lw-row-icon.public { color: @lw_teal; }
+.lw-row-icon.private { color: @lw_text_dim; }
+.lw-row-icon.fav { color: @lw_accent; }
+.lw-row-people { color: @lw_text_faint; }
+row.lw-current .lw-row-people, row:selected .lw-row-people { color: @lw_accent; }
+.lw-flag { font-family: "Noto Color Emoji"; font-size: 17px; }
+.lw-user-status { font-size: 12px; color: @lw_text_dim; }
+.lw-user-status.rx {
+  color: @lw_green; background: alpha(@lw_green, .14); border: 1px solid alpha(@lw_green, .45);
+  border-radius: 4px; padding: 0 6px; font-weight: 800;
+}
+entry.lw-search { background: @lw_raised; color: @lw_text; border: 1px solid @lw_border; }
+
+/* channel header strip */
+.lw-channel-name { font-size: 30px; font-weight: 800; letter-spacing: .5px; color: @lw_green; }
+.lw-channel-desc { font-size: 14px; color: @lw_text_dim; }
+.lw-smeter-value { font-size: 30px; font-weight: 800; color: @lw_green; font-feature-settings: "tnum"; }
+.lw-stat { font-size: 13px; font-weight: 600; letter-spacing: .3px; color: @lw_text; }
+.lw-stat-value { color: @lw_accent; font-weight: 700; font-feature-settings: "tnum"; }
+.lw-stat-value.green { color: @lw_green; }
+.lw-stat-icon { color: @lw_text_dim; }
+.lw-stat-icon.green { color: @lw_green; }
+.lw-bars-icon { color: @lw_green; -gtk-icon-size: 40px; }
+
+/* map + spectrum overlays */
+.lw-map-frame, .lw-spectrum-frame { border-radius: 10px; }
+.lw-overlay-buttons button, button.lw-overlay-btn {
+  min-width: 34px; min-height: 34px; padding: 0; border-radius: 7px;
+  background-color: alpha(@lw_panel, .88); color: @lw_text; border: 1px solid @lw_border_hi; box-shadow: none;
+}
+.lw-overlay-buttons button:hover, button.lw-overlay-btn:hover { background-color: @lw_raised; color: @lw_accent; }
+.lw-legend {
+  background-color: alpha(@lw_panel, .86); border: 1px solid @lw_border; border-radius: 8px; padding: 7px 10px;
+  font-size: 12px; color: @lw_text_dim;
+}
+.lw-legend-title { font-size: 11px; font-weight: 800; letter-spacing: .8px; color: @lw_text; }
+popover.lw-station-pop > contents { background-color: @lw_panel2; color: @lw_text; border: 1px solid @lw_border_hi; }
+.lw-pop-title { font-size: 16px; font-weight: 800; }
+.lw-pop-kind { font-size: 11px; font-weight: 800; letter-spacing: .8px; }
+.lw-pop-kind.ptt { color: @lw_map_ptt; }
+.lw-pop-kind.sdr { color: @lw_map_sdr; }
+
+.lw-spec-toolbar { padding: 4px 6px 0 6px; border-bottom: 1px solid @lw_border; }
+button.lw-view-tab {
+  min-height: 34px; padding: 0 14px; border-radius: 7px 7px 0 0; background: none; box-shadow: none;
+  color: @lw_text_dim; font-weight: 700; font-size: 13px;
+}
+button.lw-view-tab:checked {
+  color: @lw_text; background-color: alpha(@lw_accent_strong, .18); box-shadow: inset 0 -2px @lw_accent;
+}
+button.lw-view-tab image { -gtk-icon-size: 18px; color: @lw_accent; }
+button.lw-chip {
+  min-height: 28px; min-width: 32px; padding: 0 7px; border-radius: 5px; font-weight: 700; font-size: 12px;
+  background-color: @lw_raised; color: @lw_text_dim; border: 1px solid @lw_border; box-shadow: none;
+}
+button.lw-chip:hover { color: @lw_text; border-color: @lw_border_hi; }
+button.lw-chip:checked {
+  color: @lw_text; background-image: linear-gradient(180deg, @lw_accent_strong, alpha(@lw_accent_strong, .7));
+  border-color: @lw_accent;
+}
+
+/* WHAT TO LISTEN TO (v0.0.6): icon chips; "on" = the connected receiver's band reaches this service */
+button.lw-listen-chip { padding: 0 6px; font-size: 11px; }
+button.lw-listen-chip image { color: @lw_accent; -gtk-icon-size: 16px; }
+button.lw-listen-chip.on { color: @lw_text; border-color: @lw_green; background-color: alpha(@lw_green, .14); }
+button.lw-listen-chip.on image { color: @lw_green; }
+image.lw-listen-icon { color: @lw_accent; }
+.lw-listen-q { font-size: 16px; font-weight: 800; color: @lw_text; }
+.lw-listen-sub { font-size: 13px; font-weight: 700; color: @lw_text_dim; }
+button.lw-listen-tile {
+  padding: 5px 4px; border-radius: 10px; background-color: @lw_raised; color: @lw_text_dim;
+  border: 1px solid @lw_border; box-shadow: none;
+}
+button.lw-listen-tile image { color: @lw_accent; }
+button.lw-listen-tile:hover { color: @lw_text; border-color: @lw_border_hi; }
+button.lw-listen-tile:checked { color: @lw_text; border: 2px solid @lw_accent; padding: 4px 3px;
+  background-color: alpha(@lw_accent, .10); }
+button.lw-listen-tile.on image { color: @lw_green; }
+.lw-tile-title { font-size: 13px; font-weight: 800; }
+.lw-tile-sub { font-size: 11px; color: @lw_text_faint; }
+.lw-listen-list row { min-height: 0; }
+.lw-listen-list row.activatable, .lw-listen-list row { padding-top: 0; padding-bottom: 0; }
+.lw-now-playing { padding: 6px 12px; border-radius: 8px; background-color: alpha(@lw_bg, .55);
+  border: 1px solid @lw_border; }
+.lw-now-playing image { color: @lw_text_faint; }
+.lw-now-playing.on image { color: @lw_green; }
+.lw-tuning { padding: 4px 0; }
+button.lw-scan-btn:checked { color: @lw_text; background-color: alpha(@lw_amber, .25); border-color: @lw_amber; }
+.lw-dial-readout { font-size: 19px; font-weight: 800; color: @lw_text; font-feature-settings: "tnum"; }
+.lw-now-title { font-size: 14px; font-weight: 800; color: @lw_text; }
+
+/* right column */
+.lw-tx-pill {
+  padding: 6px 14px; border-radius: 8px; font-weight: 800; letter-spacing: .6px; font-size: 14px;
+  background: alpha(@lw_bg, .6); border: 1px solid @lw_border;
+}
+.lw-tx-pill.idle, .lw-tx-pill.rx { color: @lw_green; }
+.lw-tx-pill.tx { color: @lw_red; border-color: alpha(@lw_red, .6); background: alpha(@lw_red, .1); }
+.lw-tx-pill.offline { color: @lw_text_faint; }
+.lw-hint { font-size: 13px; color: @lw_text; }
+.lw-hint-sub { font-size: 11px; color: @lw_text_faint; }
+.lw-meter-label { font-size: 12px; font-weight: 700; letter-spacing: .5px; color: @lw_text_dim; }
+.lw-ctrl-label { font-size: 14px; color: @lw_text; }
+.lw-ctrl-icon { color: @lw_accent; }
+.lw-pct { font-size: 13px; color: @lw_text; font-feature-settings: "tnum"; min-width: 40px; }
+.lw-note { font-size: 11px; color: @lw_text_faint; }
+
+scale.lw-scale trough { min-height: 5px; border-radius: 3px; background-color: @lw_raised; border: 1px solid @lw_border; }
+scale.lw-scale highlight { border-radius: 3px; background-image: linear-gradient(90deg, @lw_accent_strong, @lw_accent); }
+scale.lw-scale slider {
+  min-width: 16px; min-height: 16px; border-radius: 99px; margin: -6px;
+  background-color: @lw_accent; border: 2px solid @lw_knob; box-shadow: 0 0 8px alpha(@lw_accent, .5);
+}
+switch.lw-switch { background-color: @lw_raised; border: 1px solid @lw_border_hi; }
+switch.lw-switch:checked { background-color: @lw_accent_strong; border-color: @lw_accent; }
+switch.lw-switch slider { background-color: @lw_knob; }
+
+/* bottom status bar */
+.lw-statusbar {
+  background-color: @lw_bg2; border-top: 1px solid @lw_border; padding: 6px 14px; min-height: 40px;
+  font-size: 13px; color: @lw_text;
+}
+.lw-statusbar .lw-conn-icon { color: @lw_green; }
+button.lw-bar-btn {
+  background-color: @lw_raised; color: @lw_text; border: 1px solid @lw_border; box-shadow: none;
+  border-radius: 7px; padding: 4px 14px; font-weight: 600;
+}
+button.lw-bar-btn:hover { border-color: @lw_accent; color: @lw_accent; }
+
+/* placeholder pages */
+.lw-planned-title { font-size: 26px; font-weight: 800; letter-spacing: .5px; }
+.lw-planned-text { font-size: 14px; color: @lw_text_dim; }
+.lw-planned-icon { color: @lw_accent; -gtk-icon-size: 64px; }
+
+/* libadwaita surfaces follow the palette too */
+popover > contents, popover > arrow { background-color: @lw_panel2; color: @lw_text; }
+tooltip { background-color: @lw_panel2; color: @lw_text; border: 1px solid @lw_border_hi; }
+
+/* ---------- v0.0.2: real receiver ---------- */
+.lw-live-tag {
+  font-size: 10px; font-weight: 800; letter-spacing: 1px; padding: 2px 7px; border-radius: 4px;
+  color: @lw_green; background: alpha(@lw_green, .12); border: 1px solid alpha(@lw_green, .4);
+}
+.lw-rx-status { font-size: 13px; font-weight: 800; letter-spacing: .6px; }
+.lw-rx-status.off, .lw-rx-dot.off { color: @lw_text_faint; }
+.lw-rx-status.wait, .lw-rx-dot.wait { color: @lw_amber; }
+.lw-rx-status.on, .lw-rx-dot.on { color: @lw_green; }
+.lw-rx-status.warn, .lw-rx-dot.warn { color: @lw_amber; }
+.lw-rx-status.err, .lw-rx-dot.err { color: @lw_red; }
+.lw-rx-message { font-size: 13px; color: @lw_text_dim; }
+.lw-rssi { font-size: 15px; font-weight: 800; color: @lw_green; font-feature-settings: "tnum"; }
+spinbutton.lw-freq { font-size: 16px; font-weight: 700; font-feature-settings: "tnum";
+  background-color: @lw_raised; color: @lw_text; border: 1px solid @lw_border; }
+button.lw-connect-btn {
+  min-height: 34px; padding: 0 18px; border-radius: 7px; font-weight: 800; letter-spacing: .4px;
+  color: #ffffff; background-image: linear-gradient(180deg, @lw_accent_strong, alpha(@lw_accent_strong, .75));
+  border: 1px solid @lw_accent; box-shadow: none;
+}
+button.lw-connect-btn.on { background-image: linear-gradient(180deg, @lw_red, @lw_red_dark); border-color: @lw_red; }
+button.lw-star { min-width: 24px; min-height: 24px; padding: 0; color: @lw_text_faint; }
+button.lw-star.on { color: @lw_amber; }
+button.lw-star:hover { color: @lw_amber; }
+.lw-rx-users { font-weight: 800; font-feature-settings: "tnum"; color: @lw_green; margin: 0 6px; }
+.lw-rx-users.full { color: @lw_text_faint; }

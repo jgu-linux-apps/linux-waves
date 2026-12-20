@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="16"
+   height="16"
+   viewBox="0 0 16 16"
+   version="1.1"
+   id="svg2"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs2" />
+  <g
+     fill="none"
+     stroke="#2e3436"
+     stroke-width="1.5"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     id="g2">
+    <path
+       style="baseline-shift:baseline;display:inline;overflow:visible;vector-effect:none;fill:#2e3436;stroke:none;stroke-linecap:butt;stroke-linejoin:miter;enable-background:accumulate;stop-color:#000000;stop-opacity:1;opacity:1"
+       d="M 8,4.75 A 0.75,0.75 0 0 0 7.25,5.5 V 6.3613281 L 4.296875,14.236328 A 0.75,0.75 0 0 0 4.7363281,15.203125 0.75,0.75 0 0 0 5.703125,14.763672 L 6.6464844,12.25 h 2.7070312 l 0.9433594,2.513672 a 0.75,0.75 0 0 0 0.966797,0.439453 0.75,0.75 0 0 0 0.439453,-0.966797 L 8.75,6.3613281 V 5.5 A 0.75,0.75 0 0 0 8,4.75 Z M 8,8.6386719 8.7910156,10.75 H 7.2089844 Z"
+       id="path1" />
+    <g
+       id="circle1"
+       style="opacity:1">
+      <path
+         style="baseline-shift:baseline;display:inline;overflow:visible;vector-effect:none;fill:#2e3436;stroke:none;stroke-linecap:butt;stroke-linejoin:miter;enable-background:accumulate;stop-color:#000000;stop-opacity:1"
+         d="m 9,4.5 a 1,1 0 0 1 -1,1 1,1 0 0 1 -1,-1 1,1 0 0 1 1,-1 1,1 0 0 1 1,1 z"
+         id="path3" />
+      <path
+         style="baseline-shift:baseline;display:inline;overflow:visible;vector-effect:none;fill:#2e3436;stroke:none;stroke-linecap:butt;stroke-linejoin:miter;enable-background:accumulate;stop-color:#000000;stop-opacity:1"
+         d="M 8,2.75 C 7.0423852,2.75 6.25,3.5423852 6.25,4.5 6.25,5.4576148 7.0423852,6.25 8,6.25 8.9576148,6.25 9.75,5.4576148 9.75,4.5 9.75,3.5423852 8.9576148,2.75 8,2.75 Z m 0,1.5 C 8.1469547,4.25 8.25,4.3530453 8.25,4.5 8.25,4.6469547 8.1469547,4.75 8,4.75 7.8530453,4.75 7.75,4.6469547 7.75,4.5 7.75,4.3530453 7.8530453,4.25 8,4.25 Z"
+         id="path4" />
+    </g>
+    <path
+       style="baseline-shift:baseline;display:inline;overflow:visible;vector-effect:none;fill:#2e3436;stroke:none;stroke-linecap:butt;stroke-linejoin:miter;enable-background:accumulate;stop-color:#000000;stop-opacity:1;opacity:1"
+       d="M 3.0527344,0.1640625 A 0.75,0.75 0 0 0 2.5761719,0.484375 c -1.61684378,2.4306657 -1.61684378,5.6005843 0,8.03125 A 0.75,0.75 0 0 0 3.6152344,8.7246094 0.75,0.75 0 0 0 3.8242188,7.6855469 c -1.2844266,-1.9309296 -1.2844266,-4.4401642 0,-6.3710938 A 0.75,0.75 0 0 0 3.6152344,0.27539063 0.75,0.75 0 0 0 3.0527344,0.1640625 Z m 9.8945316,0 a 0.75,0.75 0 0 0 -0.5625,0.11132813 0.75,0.75 0 0 0 -0.208985,1.03906247 c 1.284427,1.9309296 1.284427,4.4401642 0,6.3710938 a 0.75,0.75 0 0 0 0.208985,1.0390625 0.75,0.75 0 0 0 1.039062,-0.2089844 c 1.616844,-2.4306657 1.616844,-5.6005843 0,-8.03125 A 0.75,0.75 0 0 0 12.947266,0.1640625 Z m -2.017578,1.296875 a 0.75,0.75 0 0 0 -0.560547,0.125 0.75,0.75 0 0 0 -0.183594,1.0449219 c 0.789505,1.1233676 0.789505,2.6149136 0,3.7382812 a 0.75,0.75 0 0 0 0.183594,1.0449219 0.75,0.75 0 0 0 1.044922,-0.1835938 c 1.150191,-1.6365796 1.150191,-3.8243578 0,-5.4609375 A 0.75,0.75 0 0 0 10.929688,1.4609375 Z m -5.2988286,0.125 A 0.75,0.75 0 0 0 4.5859375,1.7695312 c -1.1501917,1.6365797 -1.1501917,3.8243579 0,5.4609375 A 0.75,0.75 0 0 0 5.6308594,7.4140625 0.75,0.75 0 0 0 5.8144531,6.3691406 c -0.7895052,-1.1233676 -0.7895052,-2.6149136 0,-3.7382812 A 0.75,0.75 0 0 0 5.6308594,1.5859375 Z"
+       id="path2" />
+  </g>
+</svg>

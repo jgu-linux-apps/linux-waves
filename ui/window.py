@@ -1,0 +1,737 @@
+"""Main window: top bar, channels, map + spectrum, radio controls, status bar."""
+from __future__ import annotations
+
+import logging
+import math
+import random
+import time
+from typing import TYPE_CHECKING
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+
+from core.i18n import N_, _  # noqa: E402
+from core.events import Topic  # noqa: E402
+from core.models import (LIVE_STATION_ID, AudioLevel, AudioSettings, Channel, RadioState, ReceiverState,  # noqa: E402
+                         Protocol, PttLink, PttState, ReceiverStatus, SpectrumFrame, Station, StationKind)
+from core.version import APP_NAME, VERSION  # noqa: E402
+from modules import NAVIGATION  # noqa: E402
+from modules.world_sdr.smeter import s_meter, s_meter_dbm  # noqa: E402
+
+from .channel_header import ChannelHeader  # noqa: E402
+from .channels_panel import ChannelsPanel  # noqa: E402
+from .map_view import MapPanel  # noqa: E402
+from .radio_panel import RadioPanel  # noqa: E402
+from .receiver_panel import ReceiverPanel  # noqa: E402
+from .spectrum_view import SpectrumPanel  # noqa: E402
+from .theme import THEME_LABELS  # noqa: E402
+from .widgets import LogoMark  # noqa: E402
+
+if TYPE_CHECKING:
+    from app.context import AppContext
+
+log = logging.getLogger(__name__)
+
+STATUS_TEXT = {RadioState.IDLE: N_("RX • DEMO"), RadioState.RX: N_("RX • DEMO"), RadioState.TX: N_("TX • DEMO"),
+               RadioState.OFFLINE: N_("OFFLINE")}
+LIVE_STATUS_TEXT = {RadioState.IDLE: N_("READY • MUMBLE"), RadioState.RX: N_("RX • MUMBLE"),
+                    RadioState.TX: N_("TX • MUMBLE"), RadioState.OFFLINE: N_("OFFLINE")}
+NOTICES = {"no_microphone": N_("No microphone available – check the sound settings."),
+           "no_gsm": N_("The GSM voice codec (libgsm1) is missing."),
+           "frn_no_floor": N_("The FRN server did not give you the floor (someone may be talking, or this net "
+                              "allows only approved users to talk)."),
+           "frn_dropped": N_("The FRN server ended the connection."),
+           "no_codec": N_("The Opus voice codec (libopus0) is missing."),
+           "not_connected": N_("Not connected to a voice server.")}
+
+PLANNED = {
+    "audio_control": ("lw-sliders-symbolic", N_("Audio Control"),
+                      N_("Choosing microphone and speaker devices comes in a later version. Now: the speaker "
+                         "slider sets Linux Waves' own playback volume, and the microphone meter (switch it on "
+                         "in Audio Control on the right) only reads the input level. System audio settings "
+                         "are never changed.")),
+}
+
+
+RIGHT_COLUMN_WIDTH = 340     # TALK key (236 px) + margins
+LEFT_COLUMN_WIDTH = RIGHT_COLUMN_WIDTH   # channels: same as the right column; the centre takes the rest
+
+
+class MainWindow(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application, ctx: "AppContext") -> None:
+        super().__init__(application=app, title=APP_NAME)
+        self.ctx = ctx
+        s = ctx.settings
+        self.add_css_class("lw-window")
+        self.set_default_size(s.window_width, s.window_height)
+        self.set_size_request(1100, 680)
+        if s.window_maximized:
+            self.maximize()
+        pal = ctx.theme.palette
+        self._started = time.monotonic()
+        self._frame_count = 0
+        self._space_down = False
+        self._subs = []
+        self._playback_level = 0.0
+        self._live_key: tuple = ()
+        self._dir_cache: tuple = (None, [])
+        self._mic_level = 0.0
+        self._ptt_shown: tuple = ()
+
+        view = Adw.ToolbarView(top_bar_style=Adw.ToolbarStyle.FLAT, bottom_bar_style=Adw.ToolbarStyle.FLAT)
+        view.add_css_class("lw-root")
+        view.add_top_bar(self._build_topbar(pal))
+        view.set_content(self._build_body(pal))
+        view.add_bottom_bar(self._build_statusbar())
+        self.set_content(view)
+        self._build_breakpoints()
+
+        bus = ctx.bus
+        self._subs += [bus.subscribe(Topic.THEME_CHANGED, self._on_theme),
+                       bus.subscribe(Topic.RADIO_STATE, self._on_radio_state),
+                       bus.subscribe(Topic.CHANNEL_SELECTED, self._on_channel),
+                       bus.subscribe(Topic.SPECTRUM_FRAME, self._on_frame),
+                       bus.subscribe(Topic.SPECTRUM_SOURCE, self._on_spectrum_source),
+                       bus.subscribe(Topic.RECEIVER_STATE, self._on_receiver),
+                       bus.subscribe(Topic.DIRECTORY_LOADED, self._on_directory),
+                       bus.subscribe(Topic.AUDIO_LEVEL, self._on_audio_level),
+                       bus.subscribe(Topic.FAVORITES_CHANGED, lambda _f: self._refresh_favorites()),
+                       bus.subscribe(Topic.PTT_STATE, self._on_ptt_state),
+                       bus.subscribe(Topic.CHANNELS_CHANGED, lambda _n: self._refresh_channels()),
+                       bus.subscribe(Topic.PTT_NOTICE, self._on_ptt_notice),
+                       bus.subscribe(Topic.RF_BRIDGE_WARNING, self._on_rf_bridge_warning),
+                       bus.subscribe(Topic.SERVERS_STATUS, self._on_servers_status)]
+
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self._on_key_pressed)
+        keys.connect("key-released", self._on_key_released)
+        self.add_controller(keys)
+        self.connect("notify::is-active", self._on_active_changed)
+        self.connect("close-request", self._on_close)
+        self._meter_timer = GLib.timeout_add(33, self._animate_meters)
+        self._uptime_timer = GLib.timeout_add_seconds(20, self._update_uptime)
+        self._update_uptime()
+
+        self.channels.set_channels(ctx.channels.all(), ctx.channels.favorites())
+        self.channels.set_users(ctx.channels.users)
+        self.map.canvas.set_data(ctx.stations, ctx.links)
+        self._refresh_community()
+        if ctx.map_live():               # real voice servers at once (positions are built in), counts follow
+            self._update_live_marker(None)
+            GLib.timeout_add(400, lambda: ctx.refresh_map_data() and False)
+        if ctx.channels.current:
+            self._on_channel(ctx.channels.current)
+        self._on_radio_state(ctx.radio.state)
+
+    # ------------------------------------------------------------------ build
+    def _build_topbar(self, pal) -> Gtk.Widget:
+        bar = Adw.HeaderBar(css_classes=["lw-topbar"])
+        brand = Gtk.Box(spacing=12, margin_start=8)
+        self.logo = LogoMark(pal)
+        brand.append(self.logo)
+        names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
+        names.append(Gtk.Label(label=_("LINUX WAVES"), xalign=0, css_classes=["lw-brand-title"]))
+        self.brand_sub = Gtk.Label(label=_("Global Radio Communication"), xalign=0, css_classes=["lw-brand-sub"])
+        names.append(self.brand_sub)
+        brand.append(names)
+        bar.pack_start(brand)
+
+        tabs = Gtk.Box(spacing=2, css_classes=["lw-tabs"], valign=Gtk.Align.CENTER)
+        self.tab_buttons: dict[str, Gtk.ToggleButton] = {}
+        self.tab_labels: list[Gtk.Label] = []
+        first = None
+        for m in NAVIGATION:
+            b = Gtk.ToggleButton(css_classes=["lw-tab"])
+            box = Gtk.Box(spacing=9)
+            box.append(Gtk.Image(icon_name=m.icon))
+            lbl = Gtk.Label(label=m.title)
+            self.tab_labels.append(lbl)
+            box.append(lbl)
+            b.set_child(box)
+            b.set_tooltip_text(f"{m.title}\n{_(m.hint)}" if m.hint else m.title)
+            if first is None:
+                first = b
+            else:
+                b.set_group(first)
+            b.connect("toggled", self._on_tab, m.id)
+            self.tab_buttons[m.id] = b
+            tabs.append(b)
+        bar.set_title_widget(tabs)
+
+        self.status_pill = Gtk.Box(spacing=8, css_classes=["lw-status-pill", "idle"], valign=Gtk.Align.CENTER,
+                                   margin_end=10)
+        self.status_pill.append(Gtk.Box(css_classes=["lw-dot"], valign=Gtk.Align.CENTER))
+        self.status_label = Gtk.Label(label=_(STATUS_TEXT[RadioState.IDLE]))
+        self.status_pill.append(self.status_label)
+        self.status_pill.set_tooltip_text(_("Radio state. TALK is real when connected to a voice server (demo channels otherwise); "
+                                          "WORLD SDR receives real audio."))
+        bar.pack_end(self.status_pill)
+        return bar
+
+    def _build_body(self, pal) -> Gtk.Widget:
+        ctx = self.ctx
+        body = Gtk.Box(spacing=10, margin_start=10, margin_end=10, margin_top=10, margin_bottom=10)
+        self.channels = ChannelsPanel(on_select=lambda cid: ctx.channels.select(cid),
+                                      on_favorite=ctx.toggle_favorite, on_find_server=self.open_server_finder,
+                                      on_disconnect=ctx.ptt_disconnect,
+                                      on_community_server=self._community_server,
+                                      on_polish_servers=lambda: self.open_server_finder("PL"))
+        self.channels.set_hexpand(False)          # inner hexpand must not steal width from the map
+        # exactly LEFT_COLUMN_WIDTH: the frame ignores the panel's natural width (long names ellipsize)
+        left = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.NEVER,
+                                  propagate_natural_width=False, child=self.channels, hexpand=False)
+        left.set_size_request(LEFT_COLUMN_WIDTH, -1)
+        body.append(left)
+
+        center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
+        self.header = ChannelHeader(pal)
+        center.append(self.header)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
+        self.paned = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, wide_handle=False, vexpand=True,
+                               shrink_start_child=False, shrink_end_child=False)
+        self.map = MapPanel(pal, on_select=self._on_station, on_connect=self._connect_station,
+                            on_show_receivers=self._show_public_receivers)
+        self.map.add_css_class("lw-panel")
+        self.map.set_size_request(-1, 220)
+        self.spectrum = SpectrumPanel(pal, on_tune=ctx.spectrum_tune, on_mode=ctx.set_mode,
+                                      on_analyzer=ctx.set_analyzer, on_range=ctx.set_spectrum_range)
+        self.spectrum.set_range(ctx.settings.spec_db_top, ctx.settings.spec_db_bottom, ctx.settings.spec_contrast)
+        self.spectrum.set_source(ctx.spectrum_source)
+        self.spectrum.set_size_request(-1, 170)      # v0.0.6: room for the receiver panel and the tuning dial
+        self.paned.set_start_child(self.map)
+        # analyser + tuning dial (knob, dial scale with the needle); the wheel over the spectrum tunes too
+        from .tuning_dial import TuningDial
+        self.dial = TuningDial(pal, on_tune=ctx.spectrum_tune, limits=self._tune_limits,
+                               step_hz=ctx.settings.tune_step_hz, on_step=self._step_changed,
+                               on_scan_stop=self._scan_stopped, sensitivity=ctx.settings.scan_sensitivity)
+        self.dial.attach_wheel(self.spectrum.canvas)
+        self.dial.set_visible(False)                # shown in the WORLD SDR tab
+        analyser = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.spectrum.set_vexpand(True)
+        analyser.append(self.spectrum)
+        analyser.append(self.dial)
+        self.paned.set_end_child(analyser)
+        self.receiver = ReceiverPanel(ctx)
+        self.receiver.set_visible(False)            # shown in the WORLD SDR tab
+        # the line between the receiver panel and the map/analyser can be dragged: a taller panel shows more
+        # receivers in its list (v0.0.6)
+        dash = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, wide_handle=True, vexpand=True,
+                         start_child=self.receiver, end_child=self.paned, resize_start_child=False,
+                         shrink_start_child=False, shrink_end_child=False, css_classes=["lw-rx-split"])
+        self.rx_split = dash
+        self._split_save = 0
+        if ctx.settings.sdr_split:
+            dash.set_position(ctx.settings.sdr_split)
+        dash.connect("notify::position", self._split_moved)
+        self.stack.add_named(dash, "dashboard")
+        for key, (icon, title, body_text) in PLANNED.items():
+            self.stack.add_named(self._planned_page(icon, _(title), _(body_text)), key)
+        center.append(self.stack)
+        body.append(center)
+
+        self.radio = RadioPanel(pal, AudioSettings(ctx.settings.mic_level, ctx.settings.speaker_level,
+                                                   ctx.settings.noise_gate, ctx.settings.echo_cancel),
+                                on_press=self._ptt_press, on_release=ctx.radio.release, on_audio=ctx.set_audio,
+                                on_mic_monitor=ctx.set_mic_monitor, mic_monitor=ctx.settings.mic_monitor,
+                                live_audio=ctx.playback is not None)
+        # fixed, narrow column (v0.0.5: about half of before); the map and the analyser take the rest
+        right = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=False,
+                                   child=self.radio, hexpand=False)
+        right.set_size_request(RIGHT_COLUMN_WIDTH, -1)
+        body.append(right)
+        self._paned_init = False
+        self.paned.connect("notify::max-position", self._init_paned)
+        return body
+
+    def _tune_limits(self) -> tuple[float, float] | None:
+        """Where the dial may go: the band the OpenWebRX tuner is on, the KiwiSDR range, else the demo span."""
+        st = self.ctx.receiver_state
+        if self.ctx.spectrum_source.kind == "real" and st.status is ReceiverStatus.CONNECTED:
+            if st.band_hi_hz > st.band_lo_hz:
+                return st.band_lo_hz, st.band_hi_hz
+            if st.info is not None and st.info.max_hz > st.info.min_hz:
+                return st.info.min_hz, st.info.max_hz
+        return None
+
+    def _scan_stopped(self, hz: float, sensitivity: str) -> None:
+        if self.ctx.settings.scan_sensitivity != sensitivity:
+            self.ctx.settings.scan_sensitivity = sensitivity
+            self.ctx.save_settings()
+        if hz:
+            self.toast(_("Scan stopped: signal at {mhz} MHz").format(mhz=f"{hz / 1e6:.4f}".replace(".", ",")))
+
+    def _step_changed(self, step: int) -> None:
+        self.ctx.settings.tune_step_hz = step
+        self.ctx.save_settings()
+
+    def _split_moved(self, paned: Gtk.Paned, _p: object) -> None:
+        if not paned.props.position_set or not self.receiver.get_visible():
+            return
+        self.ctx.settings.sdr_split = paned.get_position()
+        if self._split_save:
+            GLib.source_remove(self._split_save)
+
+        def save() -> bool:
+            self._split_save = 0
+            self.ctx.save_settings()
+            return GLib.SOURCE_REMOVE
+        self._split_save = GLib.timeout_add(800, save)
+
+    def _init_paned(self, paned: Gtk.Paned, _p: object) -> None:
+        if not self._paned_init and paned.get_allocated_height() > 100:
+            self._paned_init = True
+            paned.set_position(int(paned.get_allocated_height() * 0.55))
+
+    @staticmethod
+    def _planned_page(icon: str, title: str, text: str) -> Gtk.Widget:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["lw-panel"],
+                      valign=Gtk.Align.FILL)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.CENTER, vexpand=True)
+        inner.append(Gtk.Image(icon_name=icon, css_classes=["lw-planned-icon"]))
+        inner.append(Gtk.Label(label=title.upper(), css_classes=["lw-planned-title"]))
+        inner.append(Gtk.Label(label=_("PLANNED"), css_classes=["lw-demo-tag"], halign=Gtk.Align.CENTER))
+        inner.append(Gtk.Label(label=text, css_classes=["lw-planned-text"], justify=Gtk.Justification.CENTER,
+                               wrap=True, max_width_chars=70))
+        box.append(inner)
+        return box
+
+    def _build_statusbar(self) -> Gtk.Widget:
+        bar = Gtk.Box(spacing=12, css_classes=["lw-statusbar"])
+        bar.append(Gtk.Image(icon_name="emblem-ok-symbolic", css_classes=["lw-conn-icon"]))
+        self.conn_label = Gtk.Label(label=_("Demo mode: simulated server EU-AMS-01, no network connection"))
+        bar.append(self.conn_label)
+        bar.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, css_classes=["lw-sep"]))
+        self.uptime_label = Gtk.Label(label=_("Uptime: 0h 00m"), css_classes=["lw-label-dim"])
+        bar.append(self.uptime_label)
+        bar.append(Gtk.Box(hexpand=True))
+        bar.append(Gtk.Label(label=f"v{VERSION}", css_classes=["lw-label-faint"]))  # i18n: ignore
+        settings = Gtk.Button(css_classes=["lw-bar-btn"], tooltip_text=_("Settings (Ctrl+,)"))
+        sb = Gtk.Box(spacing=8)
+        sb.append(Gtk.Image(icon_name="emblem-system-symbolic"))
+        sb.append(Gtk.Label(label=_("Settings")))
+        settings.set_child(sb)
+        settings.set_action_name("app.preferences")
+        bar.append(settings)
+        helpb = Gtk.Button(css_classes=["lw-bar-btn"], tooltip_text=_("Help and about (F1)"))
+        hb = Gtk.Box(spacing=8)
+        hb.append(Gtk.Image(icon_name="help-about-symbolic"))
+        hb.append(Gtk.Label(label=_("Help")))
+        helpb.set_child(hb)
+        helpb.set_action_name("app.about")
+        bar.append(helpb)
+        return bar
+
+    def _build_breakpoints(self) -> None:
+        # Only the last matching breakpoint applies, so the narrow one repeats the wide one's setters.
+        # Four tabs with labels need about 1180 px of top bar, so the labels stay until 1240sp.
+        for width, hide_tab_labels in ((1380, False), (1240, True)):
+            bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"max-width: {width}sp"))
+            if hide_tab_labels:
+                for lbl in self.tab_labels:
+                    bp.add_setter(lbl, "visible", False)
+            bp.add_setter(self.brand_sub, "visible", False)
+            bp.add_setter(self.channels, "width-request", 236)
+            bp.add_setter(self.header.stats_box, "visible", False)   # values stay in the header tooltip
+            bp.add_setter(self.header.stats_sep, "visible", False)
+            bp.add_setter(self.spectrum.demo_tag, "visible", False)  # the plot keeps its own SYNTHETIC mark
+            self.add_breakpoint(bp)
+
+    # ------------------------------------------------------------------ events
+    def _on_theme(self, _name: str) -> None:
+        pal = self.ctx.theme.palette
+        self.logo.set_palette(pal)
+        self.header.set_palette(pal)
+        self.map.set_palette(pal)
+        self.spectrum.canvas.set_palette(pal)
+        self.dial.set_palette(pal)
+        self.radio.set_palette(pal)
+
+    def _on_radio_state(self, state: RadioState) -> None:
+        self.radio.set_state(state)
+        self._refresh_status_pill()
+        if state is not RadioState.TX:
+            self._space_down = False
+
+    def _refresh_status_pill(self) -> None:
+        state = self.ctx.radio.state
+        live = self.ctx.receiver_state.status is ReceiverStatus.CONNECTED
+        if self.ctx.ptt_state.link is PttLink.CONNECTED and (state is not RadioState.IDLE or not live):
+            text, cls = _(LIVE_STATUS_TEXT[state]), state.value.lower()
+        elif state is RadioState.TX or not live:
+            text, cls = _(STATUS_TEXT[state]), state.value.lower()
+        else:
+            kind = self.ctx.receiver_state.info.kind if self.ctx.receiver_state.info else "kiwisdr"
+            text, cls = (_("RX • OPENWEBRX") if kind == "openwebrx" else _("RX • KIWISDR")), "rx"
+        self.status_label.set_label(text)
+        for c in ("idle", "rx", "tx", "offline"):
+            self.status_pill.remove_css_class(c)
+        self.status_pill.add_css_class(cls)
+
+    def _on_channel(self, channel: Channel) -> None:
+        self.header.set_channel(channel)
+        self.channels.mark_current(channel.id)
+
+    def _on_station(self, station: Station | None) -> None:
+        self.ctx.bus.publish(Topic.STATION_SELECTED, station)
+
+    def _on_spectrum_source(self, src) -> None:
+        previous = self.spectrum.canvas.source
+        self.spectrum.set_source(src)
+        self.receiver.spectrum_note.set_label(
+            _("Spectrum below: real, from this receiver") if src.kind == "real"
+            else _("Analyser is off") if src.kind == "off"
+            else _("Spectrum below: demo ({why})").format(why=src.message) if src.message
+            else _("Real spectrum appears below once connected"))
+        if src.kind == "demo" and src.message and src.message != previous.message:
+            self.toast(src.message)               # why the analyser shows demo data again
+
+    def _on_frame(self, frame: SpectrumFrame) -> None:
+        if frame.synthetic and self.ctx.spectrum_source.kind == "real":
+            return                                # a late demo frame while real data run
+        self.spectrum.canvas.push(frame)
+        self.dial.set_frame(frame)
+        self._frame_count += 1
+        if (frame.synthetic and self._frame_count % 6 == 0
+                and self.ctx.receiver_state.status is not ReceiverStatus.CONNECTED):
+            span = frame.stop_hz - frame.start_hz
+            i = round((frame.marker_hz - frame.start_hz) / span * (len(frame.bins) - 1))
+            lo, hi = max(0, i - 3), min(len(frame.bins), i + 4)
+            db = max(frame.bins[lo:hi])
+            level, label = s_meter(db)
+            latency = 128 + int(6 * math.sin(time.monotonic() / 3))
+            self.header.set_signal(level, label, latency)
+
+    def _refresh_favorites(self) -> None:
+        self.channels.set_channels(self.ctx.channels.all(), self.ctx.channels.favorites())
+
+    def _refresh_channels(self) -> None:
+        ctx = self.ctx
+        self.channels.set_channels(ctx.channels.all(), ctx.channels.favorites())
+        self.channels.set_users(ctx.channels.users)
+        if ctx.channels.current:
+            self.header.set_channel(ctx.channels.current)
+            self.channels.mark_current(ctx.channels.current.id)
+
+    # ------------------------------------------------------------------ WORLD PTT (Mumble)
+    def open_server_finder(self, country: str = "") -> None:
+        from .server_finder import ServerFinder
+        ServerFinder(self.ctx, self._connect_server, country=country).present(self)
+
+    def _refresh_community(self) -> None:
+        from .server_finder import COMMUNITY_SHORT, LANGUAGE_LABELS, category_title
+        from modules.world_ptt import catalog
+
+        def label(srv) -> str:
+            return " • ".join((category_title(catalog.category_of(srv)), _(COMMUNITY_SHORT[srv.community])))
+        servers = catalog.sort_servers(self.ctx.polish_servers(), self.ctx.server_status)
+        self.channels.community.set_servers(servers, self.ctx.server_status, label)
+
+    def _community_server(self, server) -> None:
+        if not server.connectable:          # unknown FRN net: show it in the catalogue with its explanation
+            self.open_server_finder("PL")
+            return
+        self._connect_server(server, self.ctx.ensure_username(), "", False)
+
+    def open_frn_login(self, server) -> None:
+        from .frn_dialog import FrnDialog
+        FrnDialog(self.ctx, server, self._frn_connect).present(self)
+
+    def _frn_connect(self, server, account, remember_password: bool) -> None:
+        self.select_tab("world_ptt")
+        if not self.ctx.frn_connect(server, account, remember_password=remember_password):
+            self.toast(_("FRN is not available in this build."))
+
+    def _connect_server(self, server, username: str, password: str, remember: bool) -> None:
+        if server.needs_account:            # FRN: account form first, nothing is sent before "Log in"
+            self.open_frn_login(server)
+            return
+        self.select_tab("world_ptt")
+        if not self.ctx.ptt_connect(server, username, password, remember=remember):
+            self.toast(_("Voice servers are not available in this build."))
+
+    def _ptt_press(self) -> None:
+        if not self.ctx.ptt_press():
+            self.radio.ptt.held = False          # nothing started (warning shown or offline): draw it released
+            self.radio.ptt.queue_draw()
+
+    def _on_rf_bridge_warning(self, server) -> None:
+        """First TALK on a radio-linked server: explain and ask. Accepting does not transmit; the user
+        presses TALK again when ready."""
+        if getattr(self, "_rf_dialog", None) is not None:
+            return
+        self.ctx.radio.force_release()
+        d = Adw.AlertDialog(
+            heading=_("This server is linked to radio"),
+            body=_("{name} is connected to radio gateways. What you say while holding TALK can be "
+                   "retransmitted on the air (CB / PMR / amateur radio) by stations in other places, and "
+                   "heard by anyone listening there.\n\nRead the rules of this network on its website first. Usual "
+                   "radio manners: speak politely, give your name or call sign, keep transmissions short, never interrupt an ongoing "
+                   "conversation, and no music or advertising.\n\nLinux Waves never transmits on its own: "
+                   "only while you hold TALK.").format(name=server.title))
+        d.add_response("cancel", _("Do not talk"))
+        if server.source:
+            d.add_response("rules", _("Network website"))
+        d.add_response("accept", _("I understand"))
+        d.set_response_appearance("accept", Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("cancel")
+        d.set_close_response("cancel")
+        self._rf_dialog = d
+
+        def done(dialog, result) -> None:
+            self._rf_dialog = None
+            answer = dialog.choose_finish(result)
+            if answer == "rules":
+                Gtk.UriLauncher.new(server.source).launch(self, None, None, None)
+            if answer == "accept":
+                self.ctx.accept_rf_bridge(server)
+                self.radio.set_rf_linked(True)
+                self.toast(_("Hold TALK to speak. Your voice may go out over radio."))
+        d.choose(self, None, done)
+
+    def _on_ptt_state(self, state: PttState) -> None:
+        self.channels.set_server(state)
+        self.radio.set_live(state.link is PttLink.CONNECTED)
+        self.radio.set_rf_linked(state.link is PttLink.CONNECTED and self.ctx.is_rf_linked(state.server))
+        self._refresh_status_pill()
+        self._refresh_conn_label()
+        shown = (state.link, state.error)
+        if state.error and shown != self._ptt_shown and state.link in (PttLink.ERROR, PttLink.CONNECTED):
+            from .channels_panel import error_text
+            name = state.server.title if state.server else ""
+            self.toast(_("Voice server {name}: {problem}").format(name=name, problem=error_text(state.error)))
+        self._ptt_shown = shown
+
+    def _on_ptt_notice(self, code: str) -> None:
+        self.toast(_(NOTICES[code]) if code in NOTICES else code)
+
+    def _on_receiver(self, st: ReceiverState) -> None:
+        self.receiver.update(st)
+        if st.status is ReceiverStatus.CONNECTED and st.frequency_khz:
+            self.dial.set_frequency(st.frequency_khz * 1000)
+        elif self.ctx.spectrum_source.kind == "real":
+            self.dial.stop_scan()                 # the receiver went away: nothing left to scan
+        self._refresh_status_pill()
+        live = st.status is ReceiverStatus.CONNECTED
+        if live and st.rssi_dbm is not None:
+            level, label = s_meter_dbm(st.rssi_dbm)
+            self.header.set_signal(level, label, None, real=True)
+        elif live and st.rssi_db is not None:
+            # OpenWebRX: relative level; placed on the meter (-100…0 dB) but labelled in dB, not S units
+            level = min(1.0, max(0.0, (st.rssi_db + 100) / 100))
+            self.header.set_signal(level, f"{st.rssi_db:.0f} dB", None, real=True)
+        self._refresh_conn_label()
+        key = (live, st.address, st.frequency_khz, st.mode)
+        if key != self._live_key:              # not on every S-meter update
+            self._live_key = key
+            self._update_live_marker(st if live else None)
+
+    def _show_public_receivers(self) -> None:
+        if self.ctx.map_live():
+            self.ctx.refresh_map_data(force=True)
+            return
+        self.map.receivers_btn.set_sensitive(False)
+
+        def failed(exc: BaseException) -> None:
+            self.map.receivers_btn.set_sensitive(True)
+            self.map.badge.set_tooltip_text(str(exc))
+            self.toast(str(exc))
+        if not self.ctx.load_directory(lambda _d: self.map.receivers_btn.set_sensitive(True), failed):
+            self.map.receivers_btn.set_sensitive(True)
+
+    def _on_directory(self, d) -> None:
+        self._update_live_marker(self._live_state())
+        self.map.set_real_receivers(len(self._directory_stations()))
+
+    def _directory_stations(self) -> list[Station]:
+        d = self.ctx.directory
+        if d is None:
+            return []
+        if self._dir_cache[0] is d:
+            return self._dir_cache[1]
+        stations = [Station(f"kiwi:{r.address}", r.info.name, StationKind.SDR, r.info.lat, r.info.lon,
+                        r.info.location, "", r.info.users, r.info.antenna, r.info.users_max, r.address,
+                        protocol=r.info.kind)
+                for r in d.receivers if r.info.lat is not None and r.info.lon is not None]
+        self._dir_cache = (d, stations)
+        return stations
+
+    def _on_servers_status(self, _status) -> None:
+        self._update_live_marker(self._live_state())
+        self._refresh_community()
+
+    def _server_stations(self) -> list[Station]:
+        """Voice servers with a known (approximate) position, with the last ping result."""
+        out = []
+        for srv in self.ctx.voice_servers():
+            if srv.lat is None or srv.lon is None:
+                continue
+            st = self.ctx.server_status.get(srv.address)
+            users, users_max = (st.users, st.max_users) if st is not None and st.online else (0, 0)
+            out.append(Station(f"voice:{srv.address}", srv.title, StationKind.PTT, srv.lat, srv.lon, srv.city,
+                               srv.country, users, srv.description, users_max, srv.address,
+                               protocol=srv.protocol.value, online=None if st is None else st.online))
+        return out
+
+    def _connect_station(self, station: Station) -> None:
+        if station.kind is StationKind.PTT and station.address:
+            srv = next((v for v in self.ctx.voice_servers() if v.address == station.address), None)
+            if srv is not None:
+                self._connect_server(srv, self.ctx.ensure_username(), "", False)
+            return
+        d = self.ctx.directory
+        rx = next((r for r in d.receivers if r.address == station.address), None) if d else None
+        if rx is None:
+            return
+        if rx.info.kind == "websdr":                 # closed browser protocol: Linux Waves cannot play it
+            Gtk.UriLauncher.new(rx.address).launch(self, None, None, None)
+            return
+        self.select_tab("world_sdr")
+        self.receiver.connect_to(rx)
+
+    def _live_state(self) -> ReceiverState | None:
+        st = self.ctx.receiver_state
+        return st if st.status is ReceiverStatus.CONNECTED else None
+
+    def _refresh_conn_label(self) -> None:
+        parts = []
+        p = self.ctx.ptt_state
+        if p.link is PttLink.CONNECTED and p.server is not None:
+            proto = "FRN" if p.server.protocol is Protocol.FRN else "Mumble"
+            text = _("{proto}: {server} • {channel} • {n} online").format(proto=proto, server=p.server.title,
+                                                                          channel=p.channel, n=p.users_online)
+            if p.talking:
+                text += " • " + _("talking: {names}").format(names=", ".join(p.talking[:3]))
+            parts.append(text)
+        elif p.link is PttLink.CONNECTING and p.server is not None:
+            parts.append(_("Connecting to {server}…").format(server=p.server.title))
+        st = self.ctx.receiver_state
+        if st.status is ReceiverStatus.CONNECTED:
+            name = st.info.name if st.info and st.info.name else st.address
+            if st.info is not None and st.info.kind == "openwebrx":
+                parts.append(_("OpenWebRX: receiving from {name} — {mhz:.4f} MHz {mode}").format(
+                    name=name, mhz=st.frequency_khz / 1000, mode=st.mode))
+            else:
+                parts.append(_("KiwiSDR: receiving from {name} — {khz:.2f} kHz {mode}").format(
+                    name=name, khz=st.frequency_khz, mode=st.mode))
+        self.conn_label.set_label("   •   ".join(parts) if parts else
+                                  _("Demo mode: simulated server EU-AMS-01, no network connection"))
+
+    def toast(self, text: str) -> None:
+        self.conn_label.set_label(text)
+
+    def _update_live_marker(self, st: ReceiverState | None) -> None:
+        real = self._directory_stations()
+        if self.ctx.map_live():          # live map: real servers and receivers only, no demo stations or links
+            servers = self._server_stations()
+            stations, links = servers + real, []
+            self.map.set_live(len(servers), len(real))
+        else:
+            # once real receivers are shown, the demo SDR markers go away (PTT stays demo)
+            base = [s for s in self.ctx.stations if s.id != LIVE_STATION_ID
+                    and not (real and s.kind is StationKind.SDR and not s.address)]
+            stations, links = base + real, self.ctx.links
+        if st is not None and st.info is not None and st.info.lat is not None and st.info.lon is not None:
+            stations.append(Station(LIVE_STATION_ID, st.info.name or st.address, StationKind.SDR, st.info.lat,
+                                    st.info.lon, st.info.location or st.address, "", 0,
+                                    _("Connected receiver — real audio, {khz:.2f} kHz {mode}").format(
+                                        khz=st.frequency_khz, mode=st.mode)))
+        self.map.canvas.set_data(stations, links)
+
+    def _on_audio_level(self, lvl: AudioLevel) -> None:
+        if lvl.source == "playback":
+            self._playback_level = lvl.level
+        elif lvl.source == "mic":
+            self._mic_level = lvl.level
+
+    def _on_tab(self, button: Gtk.ToggleButton, module_id: str) -> None:
+        if not button.get_active():
+            return
+        if module_id in PLANNED:
+            self.stack.set_visible_child_name(module_id)
+        else:
+            self.stack.set_visible_child_name("dashboard")
+            self.map.set_visible(module_id in ("world_ptt", "world_map"))
+            self.spectrum.set_visible(module_id in ("world_ptt", "world_sdr"))
+            self.receiver.set_visible(module_id == "world_sdr")
+            self.dial.set_visible(module_id == "world_sdr")
+            self.spectrum.set_demo_modes_visible(module_id != "world_sdr")
+        self.ctx.bus.publish(Topic.NAVIGATE, module_id)
+
+    def select_tab(self, module_id: str) -> None:
+        self.tab_buttons[module_id].set_active(True)
+
+    # ------------------------------------------------------------------ PTT keyboard + safety
+    @staticmethod
+    def _typing_widget(widget: Gtk.Widget | None) -> bool:
+        while widget is not None:
+            if isinstance(widget, (Gtk.Editable, Gtk.Text, Gtk.TextView)):
+                return True
+            widget = widget.get_parent()
+        return False
+
+    def _on_key_pressed(self, _c: Gtk.EventControllerKey, keyval: int, _code: int,
+                        state: Gdk.ModifierType) -> bool:
+        if keyval != Gdk.KEY_space or state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK):
+            return False
+        if self._typing_widget(self.get_focus()):
+            return False
+        if not self._space_down:          # ignore auto-repeat
+            self._space_down = True
+            self.radio.ptt.held = True
+            self._ptt_press()
+        return True
+
+    def _on_key_released(self, _c: Gtk.EventControllerKey, keyval: int, _code: int,
+                         _state: Gdk.ModifierType) -> None:
+        if keyval == Gdk.KEY_space and self._space_down:
+            self._space_down = False
+            self.radio.ptt.held = False
+            self.ctx.radio.release()
+
+    def _on_active_changed(self, *_a: object) -> None:
+        if not self.is_active():
+            self._space_down = False
+            self.radio.ptt.held = False
+            self.ctx.radio.force_release()
+
+    def _on_close(self, *_a: object) -> bool:
+        self.ctx.radio.force_release()
+        s = self.ctx.settings
+        s.window_maximized = self.is_maximized()
+        if not s.window_maximized:
+            w, h = self.get_default_size()
+            s.window_width, s.window_height = w, h
+        self.ctx.save_settings()
+        for sub in self._subs:
+            sub.cancel()
+        for t in (self._meter_timer, self._uptime_timer):
+            GLib.source_remove(t)
+        return False
+
+    # ------------------------------------------------------------------ demo animation
+    def _animate_meters(self) -> bool:
+        st = self.ctx.radio.state
+        t = time.monotonic()
+        a = self.ctx.audio
+        voice = abs(math.sin(t * 7.3) * math.sin(t * 2.1)) * .8 + random.random() * .2
+        if self.ctx.mic is not None and self.ctx.mic.running:
+            self.radio.mic_meter.set_value(self._mic_level)            # real input level (read only)
+        else:
+            self.radio.mic_meter.set_value(voice * a.mic_level / 100 if st is RadioState.TX else 0.0)
+        if self.ctx.receiver_state.status is ReceiverStatus.CONNECTED:
+            self.radio.spk_meter.set_value(self._playback_level)       # real received audio
+        else:
+            self.radio.spk_meter.set_value(voice * a.speaker_level / 100 if st is RadioState.RX else 0.0)
+        return GLib.SOURCE_CONTINUE
+
+    def _update_uptime(self) -> bool:
+        m = int((time.monotonic() - self._started) // 60)
+        self.uptime_label.set_label(_("Uptime: {h}h {m:02d}m").format(h=m // 60, m=m % 60))
+        return GLib.SOURCE_CONTINUE
+
+
+def theme_choices() -> list[tuple[str, str]]:
+    return list(THEME_LABELS.items())
