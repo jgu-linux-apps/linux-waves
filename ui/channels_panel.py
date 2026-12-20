@@ -272,7 +272,8 @@ class ChannelsPanel(Gtk.Box):
         uh = Gtk.Button(css_classes=["lw-section"])
         ub = Gtk.Box(spacing=8, margin_top=4, margin_bottom=4)
         ub.append(Gtk.Image(icon_name="system-users-symbolic", css_classes=["lw-section-icon"]))
-        ub.append(Gtk.Label(label=_("ACTIVE USERS"), xalign=0, hexpand=True, css_classes=["lw-panel-title"]))
+        ub.append(Gtk.Label(label=_("ACTIVE USERS"), xalign=0, hexpand=True, css_classes=["lw-panel-title"],
+                            ellipsize=3))         # narrow windows: the column is 260 px
         self.users_chevron = Gtk.Image(icon_name="pan-up-symbolic", css_classes=["lw-label-dim"])
         ub.append(self.users_chevron)
         uh.set_child(ub)

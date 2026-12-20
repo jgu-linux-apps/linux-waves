@@ -46,6 +46,11 @@ def format_mhz(hz: float, decimals: int = 3) -> str:
     return f"{hz / 1e6:.{decimals}f} MHz"
 
 
+
+def receiver_kind_name(src: SpectrumSource) -> str:
+    """Display name of the receiver software feeding a real spectrum."""
+    return {"openwebrx": "OpenWebRX", "websdr": "WebSDR"}.get(src.receiver_kind, "KiwiSDR")
+
 class SpectrumCanvas(Gtk.DrawingArea):
     def __init__(self, palette: Palette, on_tune: Callable[[float], None] | None = None) -> None:
         super().__init__()
@@ -218,7 +223,7 @@ class SpectrumCanvas(Gtk.DrawingArea):
             text(cr, _("SYNTHETIC · NOT RECEIVED"), left + pw - 4, mark_y, 10,
                  p.rgba("amber", .85), bold=True, align="right")
         else:
-            text(cr, _("REAL · {rx}").format(rx=self.source.receiver or "KiwiSDR")[:60], left + pw - 4, mark_y, 10,
+            text(cr, _("REAL · {rx}").format(rx=self.source.receiver or receiver_kind_name(self.source))[:60], left + pw - 4, mark_y, 10,
                  p.rgba("green", .9), bold=True, align="right")
 
     @staticmethod
@@ -257,7 +262,7 @@ class SpectrumCanvas(Gtk.DrawingArea):
             cr.line_to(x0 + pw, round(y) + .5)
             cr.stroke()
             if real or db % 30 == 0:
-                text(cr, f"{db} {'dBm' if real else 'dB'}" if real and db == ticks[0] else f"{db} dB" if not real
+                text(cr, f"{db} {self.source.unit}" if real and db == ticks[0] else f"{db} dB" if not real
                      else f"{db}", x0 - 8, y + 4, 12, p.rgba("text_dim"), align="right")
         for i in range(1, 12):
             x = x0 + pw * i / 12
@@ -387,6 +392,10 @@ class SpectrumPanel(Gtk.Box):
         self.btn_spectrum.set_child(self._tab_content("lw-spectrum-symbolic", _("SPECTRUM")))
         self.btn_waterfall = Gtk.ToggleButton(css_classes=["lw-view-tab"], group=self.btn_spectrum)
         self.btn_waterfall.set_child(self._tab_content("lw-waterfall-symbolic", _("WATERFALL")))
+        # narrow windows hide these labels (window breakpoint); the icons and tooltips stay
+        self.view_labels = [b.get_child().get_last_child() for b in (self.btn_spectrum, self.btn_waterfall)]
+        self.btn_spectrum.set_tooltip_text(_("Spectrum"))
+        self.btn_waterfall.set_tooltip_text(_("Waterfall"))
         bar.append(self.btn_spectrum)
         bar.append(self.btn_waterfall)
         self.demo_tag = Gtk.Label(label=_("DEMO DATA · SYNTHETIC"), css_classes=["lw-demo-tag"], margin_start=10,
@@ -443,6 +452,8 @@ class SpectrumPanel(Gtk.Box):
             return sc
         self.top_scale = scale(_("Top (dBm)"), -80, 0, 5, 0)
         self.bottom_scale = scale(_("Bottom (dBm)"), -160, -40, 5, 0)
+        self.top_label, self.bottom_label = (sc.get_parent().get_first_child()
+                                             for sc in (self.top_scale, self.bottom_scale))
         self.contrast_scale = scale(_("Contrast"), 0.4, 2.5, 0.1, 1)
         reset = Gtk.Button(label=_("Default"), halign=Gtk.Align.END, css_classes=["flat"])
         reset.connect("clicked", lambda *_a: self.set_range(-30.0, -125.0, 1.0, notify=True))
@@ -483,11 +494,19 @@ class SpectrumPanel(Gtk.Box):
         self._syncing = False
         for c in ("live", "off"):
             self.demo_tag.remove_css_class(c)
+        calibrated = src.kind != "real" or src.calibrated
+        self.top_label.set_label(_("Top (dBm)") if calibrated else _("Top (dB)"))
+        self.bottom_label.set_label(_("Bottom (dBm)") if calibrated else _("Bottom (dB)"))
         if src.kind == "real":
-            self.demo_tag.set_label(_("REAL SPECTRUM · KIWISDR"))
+            if src.receiver_kind == "openwebrx":
+                self.demo_tag.set_label(_("REAL SPECTRUM · OPENWEBRX"))
+            else:
+                self.demo_tag.set_label(_("REAL SPECTRUM · KIWISDR"))
             self.demo_tag.add_css_class("live")
-            self.demo_tag.set_tooltip_text(_("Spectrum computed by the receiver {rx} and received live.").format(
-                rx=src.receiver))
+            tip = _("Spectrum computed by the receiver {rx} and received live.").format(rx=src.receiver)
+            if not calibrated:
+                tip += " " + _("Levels are in dB relative to the receiver's full scale, not calibrated dBm.")
+            self.demo_tag.set_tooltip_text(tip)
         elif src.kind == "off":
             self.demo_tag.set_label(_("ANALYSER OFF"))
             self.demo_tag.add_css_class("off")

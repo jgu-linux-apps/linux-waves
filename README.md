@@ -22,11 +22,15 @@ and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk)
 | ![Aurora Dark](docs/screenshots/aurora-dark.png) | ![Aurora Light](docs/screenshots/aurora-light.png) |
 | ![WORLD SDR, Polish](docs/screenshots/world-sdr-kiwisdr-pl.png) | ![WORLD SDR, English](docs/screenshots/world-sdr-kiwisdr-light.png) |
 
-| ![Find receiver](docs/screenshots/find-receiver-pl.png) | ![Real spectrum from a public KiwiSDR](docs/screenshots/world-sdr-real-spectrum-pl.png) |
+| Find receiver · real spectrum (KiwiSDR) | Real spectrum (OpenWebRX) |
+|---|---|
+| ![Find receiver](docs/screenshots/find-receiver-pl.png) | ![Real spectrum from a public OpenWebRX](docs/screenshots/world-sdr-openwebrx-pl.png) |
+| ![Real spectrum from a public KiwiSDR](docs/screenshots/world-sdr-real-spectrum-pl.png) | |
 
-*The live-map screenshots (v0.0.5) show the real voice servers and public receivers; the real-spectrum
-screenshot is connected to the public receiver HG5ACZ (7.1 MHz). The other two WORLD SDR screenshots are
-connected to a local test receiver (127.0.0.1).*
+*The live-map screenshots show the real voice servers and public receivers. The real-spectrum screenshots are
+connected to the public KiwiSDR F5LFE (7.1 MHz, levels in dBm) and to the public OpenWebRX SP2SDK in Gdynia
+(on the band its owner set, levels in dB relative to the receiver's full scale). The other two WORLD SDR
+screenshots are connected to a local test receiver (127.0.0.1).*
 
 ## New in v0.0.5
 

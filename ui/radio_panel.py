@@ -45,7 +45,8 @@ class RadioPanel(Gtk.Box):
         card.append(Gtk.Label(label=_("Hold to transmit"), css_classes=["lw-hint"]))
         self._live = False
         self._rf = False
-        self.hint = Gtk.Label(label=_(HINT_DEMO), css_classes=["lw-hint-sub"])
+        self.hint = Gtk.Label(label=_(HINT_DEMO), css_classes=["lw-hint-sub"], wrap=True,
+                              justify=Gtk.Justification.CENTER, margin_start=12, margin_end=12)
         card.append(self.hint)
         card.append(Gtk.Separator(css_classes=["lw-sep"], margin_start=14, margin_end=14))
         meters = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=16, margin_end=16,
@@ -108,7 +109,8 @@ class RadioPanel(Gtk.Box):
     def _switch(self, grid: Gtk.Grid, row: int, icon: str, label: str, active: bool, tip: str | None = None,
                 notify: bool = True) -> Gtk.Switch:
         grid.attach(Gtk.Image(icon_name=icon, css_classes=["lw-ctrl-icon"]), 0, row, 1, 1)
-        grid.attach(Gtk.Label(label=label, xalign=0, css_classes=["lw-ctrl-label"]), 1, row, 1, 1)
+        grid.attach(Gtk.Label(label=label, xalign=0, css_classes=["lw-ctrl-label"], wrap=True, hexpand=True),
+                    1, row, 1, 1)
         sw = Gtk.Switch(active=active, css_classes=["lw-switch"], halign=Gtk.Align.END, valign=Gtk.Align.CENTER)
         sw.set_tooltip_text(tip or _("{label}: applied to your voice on voice servers").format(label=label))
         if notify:

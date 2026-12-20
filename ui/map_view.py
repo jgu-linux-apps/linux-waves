@@ -468,7 +468,7 @@ class MapPanel(Gtk.Overlay):
 
         self.add_overlay(self._legend())
         self.badge = Gtk.Label(label=_("DEMO DATA"), css_classes=["lw-demo-tag"], halign=Gtk.Align.END,
-                               valign=Gtk.Align.START, margin_top=10, margin_end=12,
+                               valign=Gtk.Align.START, margin_top=10, margin_end=12, margin_bottom=12,
                                tooltip_text=_("Stations, positions and links are examples. No network is used."))
         self.add_overlay(self.badge)
 

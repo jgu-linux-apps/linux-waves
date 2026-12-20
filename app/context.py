@@ -104,14 +104,25 @@ class AppContext:
     def receiver_spectrum(self, frame, message: str) -> None:
         """Called by the KiwiSDR adapter on the async thread: a real row, or None with the reason."""
         if frame is not None:
-            if self.spectrum_source.kind != "real":
+            rx_kind = self._receiver_kind()
+            if self.spectrum_source.kind != "real" or self.spectrum_source.receiver_kind != rx_kind:
                 st = self.receiver_state
                 name = (st.info.name if st.info and st.info.name else st.address) if st else ""
-                self._set_spectrum_source(SpectrumSource("real", name))
+                self._set_spectrum_source(SpectrumSource("real", name, receiver_kind=rx_kind))
             self.bus.publish(Topic.SPECTRUM_FRAME, frame)
         else:
             kind = "demo" if self.settings.analyzer_enabled else "off"
             self._set_spectrum_source(SpectrumSource(kind, "", message))
+
+    def _receiver_kind(self) -> str:
+        """Which kind of receiver feeds the analyser: decides the label and dBm (KiwiSDR) vs dB (OpenWebRX)."""
+        kind = getattr(self.receiver, "kind", "")      # the router knows which adapter is active right now
+        if isinstance(kind, str) and kind:
+            return kind
+        st = self.receiver_state
+        if st is not None and st.info is not None and st.info.kind:
+            return st.info.kind
+        return "kiwisdr"
 
     def _set_spectrum_source(self, src: SpectrumSource) -> None:
         self.spectrum_source = src             # read by the async pump; a plain attribute swap

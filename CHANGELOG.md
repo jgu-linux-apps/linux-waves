@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- The analyser no longer says "KIWISDR" and "dBm" for OpenWebRX receivers: it shows
+  "REAL SPECTRUM · OPENWEBRX" and a dB axis (OpenWebRX levels are relative to the receiver's full scale,
+  not calibrated dBm). KiwiSDR stays as before.
+- Narrow windows: from the 1100 px minimum up, the right column (TALK, Audio Control) and the status bar
+  are no longer cut off. The side columns get narrower below 1520 px and 1260 px, the spectrum view tabs
+  become icons, and the status text is shortened (full text in its tooltip).
+- Screenshots show the current four tabs; a new one shows a public OpenWebRX receiver.
+
 ## 0.0.6 – 2026-12-20
 
 First public release. Includes 0.0.5, which was not released separately.

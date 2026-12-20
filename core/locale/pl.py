@@ -546,6 +546,13 @@ CATALOG: dict[str, str] = {
     "dB range and waterfall contrast": "Zakres dB i kontrast wodospadu",
     "Default": "Domyślne",
     "REAL SPECTRUM · KIWISDR": "PRAWDZIWE WIDMO · KIWISDR",
+    "REAL SPECTRUM · OPENWEBRX": "PRAWDZIWE WIDMO · OPENWEBRX",
+    "Spectrum": "Widmo",
+    "Waterfall": "Wodospad",
+    "Top (dB)": "Góra (dB)",
+    "Bottom (dB)": "Dół (dB)",
+    "Levels are in dB relative to the receiver's full scale, not calibrated dBm.":
+        "Poziomy są w dB względem pełnej skali odbiornika, a nie w skalibrowanych dBm.",
     "Real spectrum from {rx}. Click to tune the receiver.":
         "Prawdziwe widmo z {rx}. Kliknij, aby przestroić odbiornik.",
     "Waiting for spectrum data…": "Czekam na dane widma…",

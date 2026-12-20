@@ -47,7 +47,7 @@ class ReceiverPanel(Gtk.Box):
         head.append(Gtk.Image(icon_name="lw-tower-symbolic", css_classes=["lw-ctrl-icon"]))
         self.title = Gtk.Label(label=_("WEB SDR RECEIVER"), xalign=0, css_classes=["lw-panel-title"])
         head.append(self.title)
-        live = Gtk.Label(label=_("REAL AUDIO"), css_classes=["lw-live-tag"], valign=Gtk.Align.CENTER,
+        self.live_tag = live = Gtk.Label(label=_("REAL AUDIO"), css_classes=["lw-live-tag"], valign=Gtk.Align.CENTER,
                          tooltip_text=_("Audio comes from a real receiver somewhere in the world."))
         head.append(live)
         head.append(Gtk.Box(hexpand=True))

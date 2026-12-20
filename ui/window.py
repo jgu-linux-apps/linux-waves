@@ -58,6 +58,8 @@ PLANNED = {
 
 RIGHT_COLUMN_WIDTH = 340     # TALK key (236 px) + margins
 LEFT_COLUMN_WIDTH = RIGHT_COLUMN_WIDTH   # channels: same as the right column; the centre takes the rest
+MEDIUM_COLUMNS = (290, 290)  # (left, right) at most 1520sp wide
+NARROW_COLUMNS = (260, 270)  # at most 1260sp, down to the 1100 px minimum: the TALK key still fits
 
 
 class MainWindow(Adw.ApplicationWindow):
@@ -184,6 +186,7 @@ class MainWindow(Adw.ApplicationWindow):
         left = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.NEVER,
                                   propagate_natural_width=False, child=self.channels, hexpand=False)
         left.set_size_request(LEFT_COLUMN_WIDTH, -1)
+        self.left_col = left
         body.append(left)
 
         center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
@@ -241,6 +244,7 @@ class MainWindow(Adw.ApplicationWindow):
         right = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=False,
                                    child=self.radio, hexpand=False)
         right.set_size_request(RIGHT_COLUMN_WIDTH, -1)
+        self.right_col = right
         body.append(right)
         self._paned_init = False
         self.paned.connect("notify::max-position", self._init_paned)
@@ -301,7 +305,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _build_statusbar(self) -> Gtk.Widget:
         bar = Gtk.Box(spacing=12, css_classes=["lw-statusbar"])
         bar.append(Gtk.Image(icon_name="emblem-ok-symbolic", css_classes=["lw-conn-icon"]))
-        self.conn_label = Gtk.Label(label=_("Demo mode: simulated server EU-AMS-01, no network connection"))
+        self.conn_label = Gtk.Label(label=_("Demo mode: simulated server EU-AMS-01, no network connection"),
+                                    ellipsize=3, xalign=0)    # narrow windows: shortened, full text in the tooltip
         bar.append(self.conn_label)
         bar.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL, css_classes=["lw-sep"]))
         self.uptime_label = Gtk.Label(label=_("Uptime: 0h 00m"), css_classes=["lw-label-dim"])
@@ -311,14 +316,16 @@ class MainWindow(Adw.ApplicationWindow):
         settings = Gtk.Button(css_classes=["lw-bar-btn"], tooltip_text=_("Settings (Ctrl+,)"))
         sb = Gtk.Box(spacing=8)
         sb.append(Gtk.Image(icon_name="emblem-system-symbolic"))
-        sb.append(Gtk.Label(label=_("Settings")))
+        self.settings_label = Gtk.Label(label=_("Settings"))
+        sb.append(self.settings_label)
         settings.set_child(sb)
         settings.set_action_name("app.preferences")
         bar.append(settings)
         helpb = Gtk.Button(css_classes=["lw-bar-btn"], tooltip_text=_("Help and about (F1)"))
         hb = Gtk.Box(spacing=8)
         hb.append(Gtk.Image(icon_name="help-about-symbolic"))
-        hb.append(Gtk.Label(label=_("Help")))
+        self.help_label = Gtk.Label(label=_("Help"))
+        hb.append(self.help_label)
         helpb.set_child(hb)
         helpb.set_action_name("app.about")
         bar.append(helpb)
@@ -326,17 +333,35 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _build_breakpoints(self) -> None:
         # Only the last matching breakpoint applies, so the narrow one repeats the wide one's setters.
-        # Four tabs with labels need about 1180 px of top bar, so the labels stay until 1240sp.
-        for width, hide_tab_labels in ((1380, False), (1240, True)):
+        # Four tabs with labels need about 1180 px of top bar, so the labels stay until 1260sp.
+        # v0.0.7: the side columns get narrower too; with 340 px each the centre (about 600 px at least)
+        # pushed the right column and the status bar out of windows below ~1320 px. Measured centre minimums
+        # (Polish): header with stats ~760 px, spectrum toolbar with its source tag ~830 px (OpenWebRX).
+        # The tag is not ellipsized: CSS letter-spacing makes GTK cut it even when there is room.
+        for width, level in ((1600, "tag"), (1520, "medium"), (1260, "narrow")):
             bp = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(f"max-width: {width}sp"))
-            if hide_tab_labels:
+            bp.add_setter(self.spectrum.demo_tag, "visible", False)  # the plot keeps its own REAL/SYNTHETIC mark
+            if level == "tag":
+                self.add_breakpoint(bp)
+                continue
+            left, right = NARROW_COLUMNS if level == "narrow" else MEDIUM_COLUMNS
+            bp.add_setter(self.left_col, "width-request", left)
+            bp.add_setter(self.right_col, "width-request", right)
+            if level == "narrow":
                 for lbl in self.tab_labels:
                     bp.add_setter(lbl, "visible", False)
+                for lbl in self.spectrum.view_labels:                # icons with tooltips stay
+                    bp.add_setter(lbl, "visible", False)
+                bp.add_setter(self.receiver.live_tag, "visible", False)
+                bp.add_setter(self.header.smeter, "content-width", 120)
+                bp.add_setter(self.settings_label, "visible", False)  # the buttons keep icon and tooltip
+                bp.add_setter(self.help_label, "visible", False)
+                # a narrow map has no room for the badge beside the legend: bottom centre, between the buttons
+                bp.add_setter(self.map.badge, "valign", Gtk.Align.END)
+                bp.add_setter(self.map.badge, "halign", Gtk.Align.CENTER)
             bp.add_setter(self.brand_sub, "visible", False)
-            bp.add_setter(self.channels, "width-request", 236)
             bp.add_setter(self.header.stats_box, "visible", False)   # values stay in the header tooltip
             bp.add_setter(self.header.stats_sep, "visible", False)
-            bp.add_setter(self.spectrum.demo_tag, "visible", False)  # the plot keeps its own SYNTHETIC mark
             self.add_breakpoint(bp)
 
     # ------------------------------------------------------------------ events
@@ -616,11 +641,15 @@ class MainWindow(Adw.ApplicationWindow):
             else:
                 parts.append(_("KiwiSDR: receiving from {name} — {khz:.2f} kHz {mode}").format(
                     name=name, khz=st.frequency_khz, mode=st.mode))
-        self.conn_label.set_label("   •   ".join(parts) if parts else
-                                  _("Demo mode: simulated server EU-AMS-01, no network connection"))
+        self._set_conn_text("   •   ".join(parts) if parts else
+                            _("Demo mode: simulated server EU-AMS-01, no network connection"))
+
+    def _set_conn_text(self, text: str) -> None:
+        self.conn_label.set_label(text)
+        self.conn_label.set_tooltip_text(text)      # the label is shortened in narrow windows
 
     def toast(self, text: str) -> None:
-        self.conn_label.set_label(text)
+        self._set_conn_text(text)
 
     def _update_live_marker(self, st: ReceiverState | None) -> None:
         real = self._directory_stations()

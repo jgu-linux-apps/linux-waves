@@ -95,6 +95,16 @@ class SpectrumSource:
     kind: str = "demo"           # "real" (KiwiSDR W/F), "demo" (synthetic), "off" (analyser switched off)
     receiver: str = ""           # name/address of the receiver for "real"
     message: str = ""            # why there is no real spectrum (shown to the user), "" otherwise
+    receiver_kind: str = "kiwisdr"   # one of RECEIVER_KINDS for "real" (v0.0.7)
+
+    @property
+    def calibrated(self) -> bool:
+        """KiwiSDR sends calibrated dBm; OpenWebRX levels are dB relative to its own full scale."""
+        return self.receiver_kind == "kiwisdr"
+
+    @property
+    def unit(self) -> str:
+        return "dBm" if self.calibrated else "dB"
 
 
 # ---------------------------------------------------------------- real receivers (v0.0.2)
