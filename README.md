@@ -5,6 +5,8 @@
 Linux Waves looks and behaves like a modern radio station: push-to-talk channels, a world map of stations
 and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk) key.
 
+> **Version 0.0.7** fixes the analyser label for OpenWebRX (dB, not dBm) and fits narrow windows from 1100 px.
+>
 > **Version 0.0.6: VHF/UHF receivers and "What do you want to listen to?"** Linux Waves now also listens
 > to **OpenWebRX** receivers (airband, marine VHF, railway, PMR446, 2 m / 70 cm), picks receivers for you by
 > what you want to hear (**Airports, Ports, Railway, Radio amateurs, PMR446, Satellites**) and by the place
@@ -224,10 +226,10 @@ No telemetry. Accounts only where a network needs one (FRN), and only your own.
 
 ## Install and remove
 
-Download `linux-waves_0.0.6_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
+Download `linux-waves_0.0.7_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
 
 ```bash
-sudo apt install ./linux-waves_0.0.6_all.deb
+sudo apt install ./linux-waves_0.0.7_all.deb
 ```
 
 ```bash

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.0.7 – 2026-12-20
 
 ### Fixed
 - The analyser no longer says "KIWISDR" and "dBm" for OpenWebRX receivers: it shows
