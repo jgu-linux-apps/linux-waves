@@ -40,7 +40,9 @@ Description: Linux Waves - global radio communication and SDR platform
  A radio-station style desktop app for Ubuntu GNOME: push-to-talk channels,
  a world map of PTT stations and SDR receivers, a spectrum analyzer with
  waterfall, and audio controls, in Aurora Dark and Aurora Light themes.
- Version 0.0.6 adds OpenWebRX (VHF/UHF) receivers, a "What do you
+ Version 0.0.8 lists airports (civil and military), Polish ports and railway
+ lines near you with their frequencies and tunes a public receiver to them.
+ Version 0.0.6 added OpenWebRX (VHF/UHF) receivers, a "What do you
  want to listen to?" view (airports, ports, railway, radio amateurs,
  PMR446, satellites) with the receivers nearest to you, a radio-style
  tuning dial and an optional scan that stops on a signal.

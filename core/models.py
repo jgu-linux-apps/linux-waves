@@ -177,6 +177,7 @@ class ReceiverState:
     band_name: str = ""
     band_lo_hz: float = 0.0          # what can be tuned without switching the band
     band_hi_hz: float = 0.0
+    bookmarks: tuple[tuple[float, str, str], ...] = ()   # OpenWebRX: (hz, name, mode) its owner saved in this band
 
 
 @dataclass(frozen=True)

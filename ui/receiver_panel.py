@@ -451,4 +451,10 @@ class ReceiverPanel(Gtk.Box):
         if select is None:
             return
         self.message.set_label(_("Switching the receiver band (for every listener)…"))
-        self.ctx.runner.submit(select(band_id), on_error=lambda e: self.message.set_label(str(e)))
+        # a marine band starts on channel 16, not wherever the owner or the band's centre happens to be
+        from modules.world_sdr.listen import categories_for
+        band = next((b for b in self.ctx.receiver_state.info.bands if b.id == band_id), None) \
+            if self.ctx.receiver_state.info is not None else None
+        sea = band is not None and any(c.id == "sea" for c in categories_for(band.start_hz, band.stop_hz)) \
+            and band.start_hz <= 156.8e6 <= band.stop_hz
+        self.ctx.runner.submit(select(band_id, 156800.0, "FM") if sea else select(band_id), on_error=lambda e: self.message.set_label(str(e)))

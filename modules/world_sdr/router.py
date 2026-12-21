@@ -106,10 +106,10 @@ class ReceiverRouter(ReceiverBackend):
     async def tune(self, frequency_khz: float, mode: str) -> None:
         await self.active.tune(frequency_khz, mode)
 
-    async def select_band(self, band_id: str) -> None:
+    async def select_band(self, band_id: str, frequency_khz: float = 0.0, mode: str = "") -> None:
         if self.active is not self.owrx:
             raise ValueError("not an OpenWebRX receiver")
-        await self.owrx.select_band(band_id)
+        await self.owrx.select_band(band_id, frequency_khz, mode)
 
     async def set_spectrum(self, enabled: bool) -> None:
         self.spectrum_enabled = enabled

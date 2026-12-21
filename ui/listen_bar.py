@@ -42,6 +42,11 @@ class ListenBar(Gtk.Box):
         self._checked: dict[str, tuple] = {}        # address -> (ReceiverInfo or None, error text)
         self._shown_key: tuple = ()
         self._loading = False
+        from .station_list import AIR, RAIL, SEA, StationList
+        # these tiles list airfields, ports and railway lines, not receivers
+        self.lists = {"air": StationList(self, AIR), "sea": StationList(self, SEA),
+                      "rail": StationList(self, RAIL)}
+        self.air, self.sea = self.lists["air"], self.lists["sea"]
 
         top = Gtk.Box(spacing=8)
         top.append(Gtk.Label(label=_("What do you want to listen to?"), xalign=0, hexpand=True,
@@ -89,6 +94,9 @@ class ListenBar(Gtk.Box):
         self.check_all = Gtk.Button(css_classes=["lw-chip"], visible=False)
         self.check_all.connect("clicked", lambda _b: self._check_all())
         rhead.append(self.check_all)
+        self.follow = Gtk.CheckButton(label=_("Follow the voice"), active=self.ctx.settings.air_follow, visible=False)
+        self.follow.connect("toggled", self._follow_toggled)
+        rhead.append(self.follow)
         more = Gtk.Button(label=_("Channels and more…"), css_classes=["lw-chip"],
                           tooltip_text=_("Quick channels, live tower audio, the band switch"))
         more.connect("clicked", lambda _b: self.cat and self.panel.open_category(self.cat))
@@ -151,7 +159,10 @@ class ListenBar(Gtk.Box):
             return
         self.cat = cat
         self.results_box.set_visible(True)
-        self._offer_for_category()
+        if self._stations() is None:                # in a station list Listen itself picks the band
+            self._offer_for_category()
+        else:
+            self.offer_btn.set_visible(False)
         if self.ctx.directory is None and not self._loading:
             self._loading = True
             self.results_title.set_label(_("Downloading the public receiver list…"))
@@ -167,6 +178,19 @@ class ListenBar(Gtk.Box):
                 failed(RuntimeError(_("Network access is not available")))
             return
         self.refresh(force=True)
+
+    def _follow_toggled(self, b: Gtk.CheckButton) -> None:
+        self.ctx.settings.air_follow = b.get_active()
+        self.ctx.save_settings()
+
+    def on_frame(self, frame) -> None:
+        if (lst := self._stations()) is not None:
+            lst.on_frame(frame)
+
+    def _stations(self):
+        """The tile's station list; None: the tile lists receivers (also where no port or line is known)."""
+        lst = self.lists.get(self.cat.id) if self.cat is not None else None
+        return lst if lst is not None and (lst is self.air or lst.fields()) else None
 
     def select(self, cat_id: str) -> None:
         self.tiles[cat_id].set_active(True)
@@ -204,7 +228,7 @@ class ListenBar(Gtk.Box):
         if self.cat is None:
             return
         st = self.ctx.receiver_state
-        key = (self.cat.id, st.status, st.address, st.band_id)
+        key = (self.cat.id, st.status, st.address, st.band_id, st.bookmarks)
         if not force and key == self._shown_key:
             return                    # level updates arrive many times a second: rebuild only on real changes
         self._shown_key = key
@@ -214,6 +238,17 @@ class ListenBar(Gtk.Box):
         _home, place = self.home()
         self.results_title.set_label(_("{category}: receivers nearest to {place}").format(
             category=_(self.cat.title), place=self.ctx.settings.home_place or place or _("you")))
+        self.results_title.set_tooltip_text(None)
+        stations = self._stations()
+        self.follow.set_visible(stations is not None)
+        if stations is not None:
+            self.follow.set_tooltip_text(_(stations.service.follow_tip))
+            self.check_all.set_visible(False)
+            self.results_title.set_label(stations.title(self.ctx.settings.home_place or place or _("you")))
+            self.results_title.set_tooltip_text(stations.source_note())
+            if self.ctx.directory is not None:
+                stations.fill(self.results)
+            return
         items = self.candidates()
         unknown = [r for _km_, r in items if self._info(r) is None and r.address not in self._checked]
         self.check_all.set_visible(len(unknown) > 1)
@@ -345,7 +380,8 @@ class ListenBar(Gtk.Box):
                                          "content-loading-symbolic" if busy else "media-playback-stop-symbolic")
         (self.now.add_css_class if live else self.now.remove_css_class)("on")
         if live:
-            name = st.band_name or st.info.name or st.address
+            station = next((n for lst in self.lists.values() if (n := lst.name_at(st))), "")
+            name = station or st.band_name or st.info.name or st.address
             lo, hi = ((st.band_lo_hz, st.band_hi_hz) if st.band_hi_hz > st.band_lo_hz
                       else (st.info.min_hz, st.info.max_hz))
             cats = [_(c.title) for c in CATEGORIES if fits(lo, hi, c)]
@@ -369,4 +405,6 @@ class ListenBar(Gtk.Box):
             lo = hi = 0.0
         for cat in CATEGORIES:
             (self.tiles[cat.id].add_css_class if fits(lo, hi, cat) else self.tiles[cat.id].remove_css_class)("on")
+        for lst in self.lists.values():
+            lst.update(st)
         self.refresh()

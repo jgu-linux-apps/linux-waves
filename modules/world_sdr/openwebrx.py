@@ -271,6 +271,8 @@ class OpenWebRXReceiver(ReceiverBackend):
         self.config: dict[str, Any] = {}
         self.profiles: list[tuple[str, str]] = []     # (id, name) as the receiver sent them
         self._dsp_started = False
+        self._dsp_sdr = ""                     # device the audio was started on
+        self._target: tuple[float, str] | None = None      # (hz, mode) asked for together with a band switch
         self._want_start_freq = False          # after our own band switch: go to the band's start frequency
         self._notice = ""                      # shown instead of "Receiving" when the first audio arrives
         self._sink_rate = 0
@@ -318,7 +320,7 @@ class OpenWebRXReceiver(ReceiverBackend):
         mode = mode if mode in OWRX_MODES else "AM"
         self._set(status=ReceiverStatus.CHECKING, address=base, message=_("Checking the receiver…"),
                   frequency_khz=frequency_khz, mode=mode, rssi_dbm=None, rssi_db=None, info=None,
-                  sample_rate=0.0, band_id="", band_name="", band_lo_hz=0.0, band_hi_hz=0.0)
+                  sample_rate=0.0, band_id="", band_name="", band_lo_hz=0.0, band_hi_hz=0.0, bookmarks=())
         try:
             info = await probe_status(base, self._fetch)
         except ProbeError as exc:
@@ -364,15 +366,17 @@ class OpenWebRXReceiver(ReceiverBackend):
             raise ValueError(_("{mhz:.4f} MHz is outside the band this receiver is on now ({lo:.3f}–{hi:.3f} MHz). "
                                "Choose another band of the receiver: that retunes it for every listener.").format(
                                    mhz=hz / 1e6, lo=st.band_lo_hz / 1e6, hi=st.band_hi_hz / 1e6))
+        self._target = None                    # a choice made by hand replaces one still waiting for its band
         self._set(frequency_khz=frequency_khz, mode=mode)
         if self._ws is not None and self._dsp_started:
             await self._send_dsp()
 
-    async def select_band(self, band_id: str) -> None:
+    async def select_band(self, band_id: str, frequency_khz: float = 0.0, mode: str = "") -> None:
         """Switch the receiver to another band. Only for an explicit user choice: it retunes the receiver for
-        every listener."""
+        every listener. With a frequency: go there instead of the band's start frequency."""
         if self._ws is None or not any(pid == band_id for pid, _n in self.profiles):
             raise ValueError(_("This receiver has no such band"))
+        self._target = (frequency_khz * 1000, mode if mode in OWRX_MODES else "AM") if frequency_khz else None
         self._want_start_freq = True
         await self._send({"type": "selectprofile", "params": {"profile": band_id}})
 
@@ -483,6 +487,14 @@ class OpenWebRXReceiver(ReceiverBackend):
             self.profiles = [(str(p.get("id", ""))[:200], _text(p.get("name"), 80)) for p in value
                              if isinstance(p, dict) and p.get("id")][:200]
             self._publish_bands()
+        elif kind == "bookmarks" and isinstance(value, list):
+            marks = []
+            for b in value[:300]:
+                hz = _num(b.get("frequency")) if isinstance(b, dict) else None
+                name = _text(b.get("name"), 60) if isinstance(b, dict) else ""
+                if hz and name:
+                    marks.append((hz, name, _FROM_OWRX.get(str(b.get("modulation", "")).lower(), "")))
+            self._set(bookmarks=tuple(sorted(marks)))
         elif kind == "smeter":
             level = _num(value)
             now = time.monotonic()
@@ -531,9 +543,17 @@ class OpenWebRXReceiver(ReceiverBackend):
                                                                    else AUDIO_RATE))
         self._update_band_name()
         hz = self.state.frequency_khz * 1000
-        if not self._dsp_started or band_changed:
+        sdr = str(self.config.get("sdr_id") or "")
+        # a server with several SDR devices drops the audio chain when the device changes: start it again
+        restart = not self._dsp_started or sdr != self._dsp_sdr
+        target = self._target if self._target is not None and lo <= self._target[0] <= hi else None
+        if restart or band_changed or target is not None:
             message = ""
-            if self._want_start_freq or not lo <= hz <= hi:
+            if target is not None:
+                self._target = None
+                self._want_start_freq = False
+                self._set(frequency_khz=target[0] / 1000, mode=target[1])
+            elif (band_changed or not self._dsp_started) and self._want_start_freq or not lo <= hz <= hi:
                 start = _num(self.config.get("start_freq"))
                 start_mode = _FROM_OWRX.get(str(self.config.get("start_mod", "")).lower())
                 if start is None or not lo <= start <= hi:
@@ -545,8 +565,9 @@ class OpenWebRXReceiver(ReceiverBackend):
                 self._set(frequency_khz=start / 1000, mode=start_mode or self.state.mode)
                 self._want_start_freq = False
             await self._send_dsp()
-            if not self._dsp_started:
-                self._dsp_started = True
+            if restart:
+                self._dsp_started, self._dsp_sdr = True, sdr
+                self._audio_dec, self._hd_dec = ImaAdpcmDecoder(), ImaAdpcmDecoder()
                 await self._send({"type": "dspcontrol", "action": "start"})
             if message:
                 self._notice = message

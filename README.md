@@ -5,6 +5,11 @@
 Linux Waves looks and behaves like a modern radio station: push-to-talk channels, a world map of stations
 and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk) key.
 
+> **Version 0.0.8: airports, ports and railway you can really listen to.** The tiles list airfields (civil and
+> military), Polish ports and railway lines near you with their frequencies. One *Listen* click finds a public
+> receiver, switches it to the right band and tunes it. **Follow the voice** moves to the frequency where
+> somebody is talking.
+>
 > **Version 0.0.7** fixes the analyser label for OpenWebRX (dB, not dBm) and fits narrow windows from 1100 px.
 >
 > **Version 0.0.6: VHF/UHF receivers and "What do you want to listen to?"** Linux Waves now also listens
@@ -33,6 +38,30 @@ and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk)
 connected to the public KiwiSDR F5LFE (7.1 MHz, levels in dBm) and to the public OpenWebRX SP2SDK in Gdynia
 (on the band its owner set, levels in dB relative to the receiver's full scale). The other two WORLD SDR
 screenshots are connected to a local test receiver (127.0.0.1).*
+
+| Airports near you | Ports near you | Railway near you |
+|---|---|---|
+| ![Airports](docs/screenshots/listen-airports-pl.png) | ![Ports](docs/screenshots/listen-ports-pl.png) | ![Railway](docs/screenshots/listen-railway-pl.png) |
+
+*Not connected in these three: the lists are real, the spectrum and the signal meter are labelled demo data.*
+
+## New in v0.0.8: airports, ports, railway
+
+- **Airports**: civil and military airfields nearest to you, with tower, approach, information and ATIS
+  frequencies (OurAirports, 10 800 airfields worldwide). Receivers are looked for within 120 km. AM.
+- **Ports** (Poland): marine channels of the harbour masters, vessel traffic services, sea rescue and channel 16,
+  from the port regulations. Receivers within 60 km. FM. Some ports share a channel.
+- **Railway** (Poland): the analogue train channels R1–R7, and the lines around Gdańsk with their channel. Lines
+  on digital **GSM-R** (Gdańsk – Gdynia and others since December 2025) are marked: they cannot be heard.
+- **Listen** connects to a nearby public OpenWebRX receiver, moves it to the right band and tunes it. The
+  receiver has one tuner for everybody, so Linux Waves asks first when other people are listening.
+- **Follow the voice**: when your frequency is quiet, hops to a listed frequency in the same band where the
+  receiver's real spectrum shows a signal. After a click it stays put for 30 seconds.
+- **Talking now** / **heard … ago** tags, the station's name in the *Now playing* bar, and the frequencies the
+  receiver's owner saved for the band.
+- Expect mostly silence or hiss between short calls. Public lists can be out of date, and not every place has a
+  receiver nearby. Where no port or line is known, the tile lists the nearest receivers. Listening only: nothing
+  is transmitted.
 
 ## New in v0.0.5
 
@@ -81,11 +110,11 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 - **Map**: diamond = KiwiSDR, square = OpenWebRX, hollow diamond = WebSDR.
 - **What do you want to listen to?** Six tiles in WORLD SDR: **Airports**, **Ports**, **Railway**,
   **Radio amateurs**, **PMR446** and **Satellites**, and a **Near:** place (any town with an airport nearby,
-  from OurAirports, public domain). A tile lists the receivers nearest to you that have a band for it,
-  ones known to fit first; *Check* asks one receiver for its bands, *Listen* connects. A tile lights up
+  from OurAirports, public domain). Airports, Ports and Railway: see v0.0.8 above. The other tiles list the receivers
+  nearest to you that have a band for it, ones known to fit first; *Check* asks one receiver for its bands, *Listen* connects. A tile lights up
   green when the connected receiver's band covers it. While connected, the receiver's row says
-  **you are listening**, offers **Switch to <band>**, or says **connected, other band**; the app never
-  switches a band by itself.
+  **you are listening**, offers **Switch to <band>**, or says **connected, other band**; the app
+  switches a band only when you click.
 - **Now playing** bar: category, band, frequency, mode and level of what you hear, with *Disconnect*.
   The address, frequency, mode and band controls are under **Advanced**. The receiver panel and the
   analyser are split by a handle you can drag.
@@ -110,15 +139,16 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 | WORLD PTT channels and users | after **Connect** to a Mumble or FRN server | before connecting |
 | Voice (talk / listen) | Mumble and FRN, over the internet | demo: nothing is sent |
 | Map | voice servers (approximate city) and public KiwiSDR receivers, when *Live data on the map* is on | stations and links when it is off |
-| WORLD SDR audio and S-meter | connected KiwiSDR receiver (tag **REAL**) | without a receiver (tag **DEMO**) |
-| Spectrum and waterfall | connected KiwiSDR receiver (**REAL SPECTRUM · KIWISDR**) | otherwise (**DEMO DATA · SYNTHETIC**) |
+| WORLD SDR audio and S-meter | connected KiwiSDR or OpenWebRX receiver (tag **REAL**) | without a receiver (tag **DEMO**) |
+| Spectrum and waterfall | connected receiver (**REAL SPECTRUM · KIWISDR** / **OPENWEBRX**) | otherwise (**DEMO DATA · SYNTHETIC**) |
 | Channel header "active stations / latency / server EU-AMS-01" | – | always demo until a server is connected |
 
 ## FRN: what is and is not verified
 
 - The protocol was implemented from the published FRN protocol description (freeradionetwork.eu) and
   checked against SvxLink's GPL client as a reference (no code copied).
-- **Not yet verified with a real FRN server and account.** Until it is, treat FRN as a preview.
+- Log-in and receiving voice packets work with a real server and account (gridofshadows.pl, December 2026).
+  Talking has not been confirmed by a listener yet, so treat FRN as a preview.
 - FRN servers belong to different account systems: the dialog registers with
   `sysman.freeradionetwork.eu` (the system used by Siatka Cieni); FRN Polska may need an account from its
   own operator. If the login is refused, ask the server's operator where to register.
@@ -226,10 +256,10 @@ No telemetry. Accounts only where a network needs one (FRN), and only your own.
 
 ## Install and remove
 
-Download `linux-waves_0.0.7_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
+Download `linux-waves_0.0.8_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
 
 ```bash
-sudo apt install ./linux-waves_0.0.7_all.deb
+sudo apt install ./linux-waves_0.0.8_all.deb
 ```
 
 ```bash
@@ -255,7 +285,7 @@ A saved FRN password stays in the GNOME keyring until you remove it: open **Pass
 ## Build the .deb
 
 ```bash
-packaging/build_deb.sh        # -> dist/linux-waves_0.0.6_all.deb
+packaging/build_deb.sh        # -> dist/linux-waves_0.0.8_all.deb
 ```
 
 ## Keyboard
@@ -321,6 +351,10 @@ closed: the receiver connection, audio and microphone meter stop with the app.
   request to `<receiver>/status.json` and, on Connect, one WebSocket (`<receiver>/ws/`) carrying audio,
   spectrum and level until you disconnect, the receiver's session limit ends it, or you quit.
 
+- **Listen** in the Airports, Ports and Railway tiles (v0.0.8): one `status.json` request to each of up to five
+  receivers near that place, nearest first, until one has the frequency; then a connection to that one. The
+  answers are kept until you quit.
+
 Downloading the list contacts no receiver. No account, no telemetry. Please respect each receiver
 owner's time limit and user limit.
 
@@ -331,6 +365,8 @@ owner's time limit and user limit.
 ## License
 
 Freeware, no modifications. See [LICENSE](LICENSE). Map data: Natural Earth (public domain) via
-world-atlas (ISC).
+world-atlas (ISC). Airfields and their frequencies: OurAirports (public domain). Port channels: port regulations
+of the maritime offices in Gdynia and Szczecin. Railway channels: public hobbyist lists, checked against each
+other.
 
 Created by: JGu. Supported by Claude.

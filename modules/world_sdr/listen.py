@@ -6,7 +6,8 @@ matching band only means the receiver *can* hear that service.
 
 Quick channels are limited to internationally fixed frequencies (marine channel 16, the air emergency
 frequency, the PMR446 channels, IARU calling frequencies, the ISS voice downlink). Local frequencies (towers,
-port control, rail dispatch) come from the receiver owner's own band settings, never from a list made up here.
+port control) come from published lists (airfields.py: OurAirports, ports.py: port regulations) or the receiver
+owner's own settings, never from a list made up here.
 
 Places and airports: OurAirports (public domain), the copy used by Linux SkyTrack. Live tower audio for
 airports: the LiveATC feed list copied from Linux SkyTrack; Linux Waves opens LiveATC's own page in the
@@ -49,9 +50,9 @@ class Category:
 CATEGORIES: tuple[Category, ...] = (
     Category("air", N_("Airports"), "lw-plane-symbolic",
              N_("Air traffic control and pilots: airband 118–137 MHz, AM. Towers and approach controllers "
-                "near airports."),
-             ((118e6, 136.975e6),), "AM",
-             (Channel(121.5e6, N_("121.500 MHz – emergency (guard)"), "AM"),), short=N_("118–137 MHz, towers")),
+                "of civil and military airfields."),
+             ((118e6, 136.975e6), (240e6, 400e6)), "AM",
+             (Channel(121.5e6, N_("121.500 MHz – emergency (guard)"), "AM"),), short=N_("civil and military")),
     Category("sea", N_("Ports"), "lw-anchor-symbolic",
              N_("Ships, port control and coast stations: marine VHF 156–162 MHz, FM. Channel 16 is the "
                 "distress and calling channel. AIS (161.975 / 162.025 MHz) is ship data, not voice."),

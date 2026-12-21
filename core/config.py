@@ -35,6 +35,7 @@ class Settings:
     home_lat: float | None = None
     home_lon: float | None = None
     listen_notice_ack: bool = False  # v0.0.6: user read the note on listening to non-public radio (OpenWebRX)
+    air_follow: bool = True          # v0.0.8: airports: hop to the frequency somebody is talking on
     sdr_advanced: bool = False       # v0.0.6: manual receiver controls unfolded
     tune_step_hz: int = 1000         # v0.0.6: tuning dial step
     scan_sensitivity: str = "medium"  # v0.0.6: scan stops at a signal this far above the noise (low/medium/high)

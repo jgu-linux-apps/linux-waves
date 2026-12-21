@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.0.8 – 2026-12-21
+
+### Added
+- Airports: the tile now lists the airfields nearest to you, civil and military, with their voice frequencies
+  (tower, approach, information, ATIS) from OurAirports. *Listen* finds a public receiver within 120 km of the
+  airfield, connects, moves it to the right band and tunes it (AM). If other people are listening, or their
+  number is unknown, it asks before it moves the receiver. Listening only: nothing is transmitted.
+- Ports: the tile lists the Polish ports near you with their marine channels (harbour master, VTS, rescue,
+  channel 16) from the port regulations, with the same one-click *Listen* (FM, receivers within 60 km). Where no
+  port is known the tile lists receivers as before, and a marine band starts on channel 16.
+- Railway (Poland): the tile lists the analogue train channels R1–R7 and the lines around Gdańsk with their
+  channel. Lines that moved to digital GSM-R are marked, because they cannot be heard.
+- The "now playing" bar names the airfield, port or line. After a click the app stays there for 30 s before it
+  follows a voice elsewhere.
+- "Talking now" / "heard … ago" per frequency, from the receiver's real spectrum, and **Follow the voice**: when
+  your frequency is quiet it hops to an airfield frequency port or train channel in the same band where somebody is talking.
+- Frequencies the receiver's owner saved for the current band are listed too.
+
+### Fixed
+- No audio after switching to a band that belongs to another device of the same OpenWebRX server.
+- 8.33 kHz airband channel names are tuned to their real carrier (118.105 is 118.1000 MHz).
+
 ## 0.0.7 – 2026-12-20
 
 ### Fixed

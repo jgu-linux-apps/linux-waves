@@ -418,6 +418,7 @@ class MainWindow(Adw.ApplicationWindow):
             return                                # a late demo frame while real data run
         self.spectrum.canvas.push(frame)
         self.dial.set_frame(frame)
+        self.receiver.listen.on_frame(frame)
         self._frame_count += 1
         if (frame.synthetic and self._frame_count % 6 == 0
                 and self.ctx.receiver_state.status is not ReceiverStatus.CONNECTED):

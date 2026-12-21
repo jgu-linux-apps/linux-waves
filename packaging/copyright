@@ -13,3 +13,8 @@ Copyright: Natural Earth (public domain); world-atlas 2013-2019 Michael Bostock
 License: public-domain and ISC
  Country outlines from Natural Earth (public domain), converted from the
  world-atlas TopoJSON (ISC license, see resources/maps/LICENSE.world-atlas).
+
+Files: modules/world_sdr/data/airfields.json
+Copyright: OurAirports contributors (public domain)
+License: public-domain
+ Airfields and frequencies from https://ourairports.com/data/ (public domain).

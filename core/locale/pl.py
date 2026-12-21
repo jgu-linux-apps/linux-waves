@@ -810,8 +810,6 @@ CATALOG: dict[str, str] = {
         'PMR446',
     'Satellites':
         'Satelity',
-    'Air traffic control and pilots: airband 118–137 MHz, AM. Towers and approach controllers near airports.':
-        'Kontrola ruchu lotniczego i piloci: pasmo lotnicze 118–137 MHz, AM. Wieże i kontrolerzy zbliżania przy lotniskach.',
     'Ships, port control and coast stations: marine VHF 156–162 MHz, FM. Channel 16 is the distress and calling channel. AIS (161.975 / 162.025 MHz) is ship data, not voice.':
         'Statki, kapitanaty portów i stacje brzegowe: morskie VHF 156–162 MHz, FM. Kanał 16 to kanał alarmowy i wywoławczy. AIS (161,975 / 162,025 MHz) to dane statków, nie głos.',
     'Train drivers and dispatchers: Polish railway radio around 150–154 MHz, FM (analogue, being replaced by digital GSM-R).':
@@ -914,8 +912,6 @@ CATALOG: dict[str, str] = {
     '{n} within {km} km of {place}':
         '{n} do {km} km od: {place}',
     # v0.0.6: simple WORLD SDR view
-    '118–137 MHz, towers':
-        '118–137 MHz, wieże',
     'ships, channel 16':
         'statki, kanał 16',
     'drivers, dispatchers':
@@ -994,4 +990,102 @@ CATALOG: dict[str, str] = {
         'wysoka',
     'Scan stopped: signal at {mhz} MHz':
         'Skanowanie zatrzymane: sygnał na {mhz} MHz',
+
+    # v0.0.8: airfields
+    'Air traffic control and pilots: airband 118–137 MHz, AM. Towers and approach controllers of civil and military airfields.':
+        'Kontrola ruchu lotniczego i piloci: pasmo lotnicze 118–137 MHz, AM. Wieże i kontrolerzy zbliżania lotnisk cywilnych i wojskowych.',
+    'civil and military':
+        'cywilne i wojskowe',
+    'Tower':
+        'Wieża',
+    'Approach':
+        'Zbliżanie',
+    'Ground':
+        'Ruch naziemny (Ground)',
+    'Delivery':
+        'Zezwolenia (Delivery)',
+    'ATIS (recorded weather)':
+        'ATIS (nagrana pogoda)',
+    'Information':
+        'Informacja',
+    'Airfield radio':
+        'Radio lotniska',
+    'Switch':
+        'Przełącz',
+    'military':
+        'wojskowe',
+    'Airfields near {place}':
+        'Lotniska w pobliżu: {place}',
+    'Frequencies: OurAirports, {date}. Volunteers keep the list, so some may be out of date.':
+        'Częstotliwości: OurAirports, {date}. Listę prowadzą wolontariusze, więc niektóre mogą być nieaktualne.',
+    'Switch the receiver for everyone?':
+        'Przełączyć odbiornik wszystkim?',
+    "Saved by the receiver's owner":
+        'Zapisane przez właściciela odbiornika',
+    'No public receiver near {airfield} has {mhz:.3f} MHz.':
+        'Żaden publiczny odbiornik w pobliżu ({airfield}) nie ma częstotliwości {mhz:.3f} MHz.',
+    'talking now':
+        'ktoś mówi',
+    'No airfield near this place':
+        'Brak lotniska w pobliżu tego miejsca',
+    'Set a place under “Near:”.':
+        'Ustaw miejsce w polu „W pobliżu:”.',
+    'no receiver nearby':
+        'brak odbiornika',
+    '{name} has one tuner. To hear {mhz:.3f} MHz it must move to “{band}”, also for the other people listening now ({n}).':
+        '{name} ma jeden tuner. Żeby słyszeć {mhz:.3f} MHz, musi przejść na „{band}”, także u innych osób, które teraz słuchają ({n}).',
+    '{role} {mhz:.3f} MHz: finds a nearby receiver and tunes it. A receiver has one tuner for all its listeners.':
+        '{role} {mhz:.3f} MHz: znajduje pobliski odbiornik i go stroi. Odbiornik ma jeden tuner dla wszystkich słuchaczy.',
+    'Looking for a receiver near {airfield}: asking {name}…':
+        'Szukam odbiornika w pobliżu: {airfield}. Pytam {name}…',
+    'just heard':
+        'przed chwilą',
+    'heard {n} s ago':
+        'słychać było {n} s temu',
+    'Follow the voice':
+        'Podążaj za głosem',
+    'When your frequency is quiet, hops to another airfield frequency of this band where somebody is talking. ATIS is skipped.':
+        'Gdy na Twojej częstotliwości jest cisza, przeskakuje na inną częstotliwość lotniskową w tym paśmie, na której ktoś mówi. ATIS jest pomijany.',
+    'Harbour master':
+        'Kapitanat portu',
+    'Vessel traffic service (VTS)':
+        'Służba ruchu statków (VTS)',
+    'Distress and calling':
+        'Alarmowy i wywoławczy',
+    'Gulf of Gdańsk':
+        'Zatoka Gdańska',
+    'Sea rescue (SAR)':
+        'Ratownictwo morskie (SAR)',
+    'Harbour office':
+        'Bosmanat portu',
+    'Harbour master and lock':
+        'Kapitanat i śluza',
+    'Yachts':
+        'Jachty',
+    'Ports near {place}':
+        'Porty w pobliżu: {place}',
+    'When your channel is quiet, hops to another port channel of this band where somebody is talking.':
+        'Gdy na Twoim kanale jest cisza, przeskakuje na inny kanał portowy w tym paśmie, na którym ktoś mówi.',
+    'Channels: port regulations of the maritime offices in Gdynia (2024) and Szczecin (2023). Some ports share a channel, so a voice can come from another port or a ship.':
+        'Kanały: przepisy portowe urzędów morskich w Gdyni (2024) i Szczecinie (2023). Niektóre porty mają ten sam kanał, więc głos może pochodzić z innego portu albo ze statku.',
+    'No public receiver within {km} km has a band with these frequencies.':
+        'Żaden publiczny odbiornik w promieniu {km} km nie ma pasma z tymi częstotliwościami.',
+    'ch. {n}':
+        'kan. {n}',
+    'train radio':
+        'łączność pociągowa',
+    'rescue':
+        'ratunkowy',
+    'digital GSM-R, cannot be heard':
+        'cyfrowy GSM-R, nie da się słuchać',
+    'All train channels R1–R7':
+        'Wszystkie kanały pociągowe R1–R7',
+    'may be digital by now':
+        'może być już cyfrowa',
+    'Railway near {place}':
+        'Kolej w pobliżu: {place}',
+    'When your channel is quiet, hops to another train channel of this band where somebody is talking.':
+        'Gdy na Twoim kanale jest cisza, przeskakuje na inny kanał pociągowy w tym paśmie, na którym ktoś mówi.',
+    'Channels R1–R7 are the same in all of Poland. Which line uses which comes from hobbyist lists and may be out of date. Lines with digital GSM-R cannot be heard.':
+        'Kanały R1–R7 są takie same w całej Polsce. Przypisanie linii do kanałów pochodzi z list hobbystów i może być nieaktualne. Linii z cyfrowym GSM-R nie da się słuchać.',
 }
