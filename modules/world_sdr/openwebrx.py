@@ -552,7 +552,8 @@ class OpenWebRXReceiver(ReceiverBackend):
             if target is not None:
                 self._target = None
                 self._want_start_freq = False
-                self._set(frequency_khz=target[0] / 1000, mode=target[1])
+                self._notice = ""
+                self._set(frequency_khz=target[0] / 1000, mode=target[1], message=_("Receiving"))
             elif (band_changed or not self._dsp_started) and self._want_start_freq or not lo <= hz <= hi:
                 start = _num(self.config.get("start_freq"))
                 start_mode = _FROM_OWRX.get(str(self.config.get("start_mod", "")).lower())

@@ -231,7 +231,7 @@ class ChannelsPanel(Gtk.Box):
         srv = Gtk.Box(spacing=8, margin_start=12, margin_end=8, margin_bottom=8, css_classes=["lw-server-bar"])
         self.server_icon = Gtk.Image(icon_name="network-offline-symbolic", css_classes=["lw-label-dim"])
         srv.append(self.server_icon)
-        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
         self.server_name = Gtk.Label(label=_("Demo channels"), xalign=0, ellipsize=3, css_classes=["lw-row-name"])
         self.server_info = Gtk.Label(label=_("simulated, nothing is sent"), xalign=0, ellipsize=3,
                                      css_classes=["lw-label-faint"])
@@ -241,7 +241,13 @@ class ChannelsPanel(Gtk.Box):
         self.server_btn = Gtk.Button(label=_("Connect"), valign=Gtk.Align.CENTER, css_classes=["lw-connect-btn"],
                                      tooltip_text=_("Choose a voice server and talk with real people"))
         self.server_btn.connect("clicked", self._server_clicked)
-        srv.append(self.server_btn)
+        self.leave_btn = Gtk.Button(label=_("Disconnect"), css_classes=["lw-stop-btn"], sensitive=False,
+                                    tooltip_text=_("Leave the voice server"))
+        self.leave_btn.connect("clicked", lambda _b: self._on_disconnect and self._on_disconnect())
+        stack = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER)
+        stack.append(self.server_btn)
+        stack.append(self.leave_btn)
+        srv.append(stack)
         card.append(srv)
         card.append(Gtk.Separator(css_classes=["lw-sep"]))
         self.search = Gtk.SearchEntry(placeholder_text=_("Search channels"), css_classes=["lw-search"],
@@ -289,10 +295,7 @@ class ChannelsPanel(Gtk.Box):
         self.append(users)
 
     def _server_clicked(self, *_a: object) -> None:
-        if self._link in (PttLink.CONNECTED, PttLink.CONNECTING):
-            if self._on_disconnect:
-                self._on_disconnect()
-        elif self._on_find_server:
+        if self._on_find_server:                     # while connected: pick another server
             self._on_find_server()
 
     def set_server(self, state: PttState) -> None:
@@ -302,22 +305,20 @@ class ChannelsPanel(Gtk.Box):
         if state.link is PttLink.CONNECTED:
             icon, name = "network-transmit-receive-symbolic", title
             info = _("{n} online • you are {name}").format(n=state.users_online, name=state.username)
-            btn, tip = _("Disconnect"), _("Leave the voice server")
         elif state.link is PttLink.CONNECTING:
             icon, name, info = "network-wired-acquiring-symbolic", title, _("connecting…")
-            btn, tip = _("Cancel"), _("Stop connecting")
         elif state.link is PttLink.ERROR:
             icon, name, info = "network-error-symbolic", _("Demo channels"), error_text(state.error)
-            btn, tip = _("Connect"), _("Choose a voice server and talk with real people")
         else:
             icon, name, info = "network-offline-symbolic", _("Demo channels"), _("simulated, nothing is sent")
-            btn, tip = _("Connect"), _("Choose a voice server and talk with real people")
         self.server_icon.set_from_icon_name(icon)
         self.server_name.set_label(name)
         self.server_info.set_label(info)
         self.server_info.set_tooltip_text(info)
-        self.server_btn.set_label(btn)
-        self.server_btn.set_tooltip_text(tip)
+        connecting = state.link is PttLink.CONNECTING
+        self.leave_btn.set_sensitive(connecting or state.link is PttLink.CONNECTED)
+        self.leave_btn.set_label(_("Cancel") if connecting else _("Disconnect"))
+        self.leave_btn.set_tooltip_text(_("Stop connecting") if connecting else _("Leave the voice server"))
 
     def _toggle_users(self, *_a: object) -> None:
         show = not self.users_rev.get_reveal_child()

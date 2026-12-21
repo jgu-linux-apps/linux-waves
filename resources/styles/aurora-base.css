@@ -159,7 +159,7 @@ image.lw-listen-icon { color: @lw_accent; }
 .lw-listen-q { font-size: 16px; font-weight: 800; color: @lw_text; }
 .lw-listen-sub { font-size: 13px; font-weight: 700; color: @lw_text_dim; }
 button.lw-listen-tile {
-  padding: 5px 4px; border-radius: 10px; background-color: @lw_raised; color: @lw_text_dim;
+  padding: 5px 4px; min-height: 28px; border-radius: 8px; background-color: @lw_raised; color: @lw_text_dim;
   border: 1px solid @lw_border; box-shadow: none;
 }
 button.lw-listen-tile image { color: @lw_accent; }
@@ -168,17 +168,26 @@ button.lw-listen-tile:checked { color: @lw_text; border: 2px solid @lw_accent; p
   background-color: alpha(@lw_accent, .10); }
 button.lw-listen-tile.on image { color: @lw_green; }
 .lw-tile-title { font-size: 13px; font-weight: 800; }
-.lw-tile-sub { font-size: 11px; color: @lw_text_faint; }
 .lw-listen-list row { min-height: 0; }
 .lw-listen-list row.activatable, .lw-listen-list row { padding-top: 0; padding-bottom: 0; }
-.lw-now-playing { padding: 6px 12px; border-radius: 8px; background-color: alpha(@lw_bg, .55);
-  border: 1px solid @lw_border; }
-.lw-now-playing image { color: @lw_text_faint; }
-.lw-now-playing.on image { color: @lw_green; }
+.lw-now-card { padding: 12px 16px; }
+.lw-now-card.on { border-color: alpha(@lw_green, .55); background-image: none; background-color: alpha(@lw_green, .10); }
+.lw-now-icon { -gtk-icon-size: 30px; color: @lw_text_faint; }
+.lw-now-card.on .lw-now-icon { color: @lw_green; }
+.lw-now-caption { font-size: 13px; color: @lw_text_dim; }
+.lw-now-title { font-size: 24px; font-weight: 800; color: @lw_text; }
+.lw-now-detail { font-size: 16px; font-weight: 700; color: @lw_text; font-feature-settings: "tnum"; }
+button.lw-now-btn { min-width: 128px; min-height: 38px; font-size: 15px; }
+button.lw-stop-btn {
+  min-height: 34px; padding: 0 18px; border-radius: 7px; font-weight: 800; letter-spacing: .4px; box-shadow: none;
+  color: #ffffff; background-image: linear-gradient(180deg, @lw_red, @lw_red_dark); border: 1px solid @lw_red;
+}
+button.lw-stop-btn:disabled { background-image: none; background-color: @lw_raised; color: @lw_text_faint;
+  border-color: @lw_border; }
+.lw-listen-list row.lw-playing { background-color: alpha(@lw_green, .13); }
 .lw-tuning { padding: 4px 0; }
 button.lw-scan-btn:checked { color: @lw_text; background-color: alpha(@lw_amber, .25); border-color: @lw_amber; }
 .lw-dial-readout { font-size: 19px; font-weight: 800; color: @lw_text; font-feature-settings: "tnum"; }
-.lw-now-title { font-size: 14px; font-weight: 800; color: @lw_text; }
 
 /* right column */
 .lw-tx-pill {
@@ -253,3 +262,10 @@ button.lw-star.on { color: @lw_amber; }
 button.lw-star:hover { color: @lw_amber; }
 .lw-rx-users { font-weight: 800; font-feature-settings: "tnum"; color: @lw_green; margin: 0 6px; }
 .lw-rx-users.full { color: @lw_text_faint; }
+
+/* ---------- v0.0.9: map ---------- */
+button.lw-map-chip { min-height: 32px; padding: 0 12px; font-size: 13px; color: @lw_text;
+  background-color: alpha(@lw_panel, .92); border-color: @lw_border_hi; }
+.lw-map-details { padding: 12px 14px; border-radius: 10px; background-color: alpha(@lw_panel2, .97);
+  border: 1px solid @lw_border_hi; color: @lw_text; }
+.lw-map-info { font-size: 14px; color: @lw_text_dim; }

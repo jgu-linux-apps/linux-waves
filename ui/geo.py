@@ -51,17 +51,30 @@ class Viewport:
     center_lon: float = 10.0
     center_lat: float = 12.0
     min_zoom: float = 1.0
-    max_zoom: float = 10.0
+    max_zoom: float = 90.0
 
     @property
     def scale(self) -> float:
         """Pixels per degree. At zoom 1 the cropped world covers the whole widget."""
         return max(self.width / 360.0, self.height / LAT_SPAN) * self.zoom
 
+    @property
+    def scale_y(self) -> float:
+        """Pixels per degree of latitude. The whole world stays a plain grid; zoomed in, a degree of latitude is
+        longer than one of longitude, as on the ground, so that countries keep their shape."""
+        t = max(0.0, min(1.0, (self.zoom - 2.0) / 4.0))
+        return self.scale * (1 + t * (1 / math.cos(math.radians(min(72.0, abs(self.center_lat)))) - 1))
+
+    def show(self, lat: float, lon: float, degrees_lon: float) -> None:
+        """Centre on a place with ``degrees_lon`` of longitude across the widget."""
+        self.center_lat, self.center_lon = lat, lon
+        self.zoom *= (self.width / degrees_lon) / self.scale
+        self.clamp()
+
     def clamp(self) -> None:
         self.zoom = max(self.min_zoom, min(self.max_zoom, self.zoom))
         half_w = self.width / 2 / self.scale
-        half_h = self.height / 2 / self.scale
+        half_h = self.height / 2 / self.scale_y
         lo, hi = -180 + half_w, 180 - half_w
         self.center_lon = 0.0 if lo > hi else max(lo, min(hi, self.center_lon))
         lo, hi = LAT_BOTTOM + half_h, LAT_TOP - half_h
@@ -69,16 +82,16 @@ class Viewport:
 
     def to_screen(self, lon: float, lat: float) -> tuple[float, float]:
         s = self.scale
-        return (self.width / 2 + (lon - self.center_lon) * s, self.height / 2 - (lat - self.center_lat) * s)
+        return (self.width / 2 + (lon - self.center_lon) * s, self.height / 2 - (lat - self.center_lat) * self.scale_y)
 
     def to_geo(self, x: float, y: float) -> tuple[float, float]:
         s = self.scale
-        return (self.center_lon + (x - self.width / 2) / s, self.center_lat - (y - self.height / 2) / s)
+        return (self.center_lon + (x - self.width / 2) / s, self.center_lat - (y - self.height / 2) / self.scale_y)
 
     def pan_pixels(self, dx: float, dy: float) -> None:
         s = self.scale
         self.center_lon -= dx / s
-        self.center_lat += dy / s
+        self.center_lat += dy / self.scale_y
         self.clamp()
 
     def zoom_at(self, factor: float, x: float, y: float) -> None:
@@ -131,3 +144,35 @@ def nearest(points: list[tuple[str, float, float]], x: float, y: float, radius: 
         if d <= best_d:
             best, best_d = pid, d
     return best
+
+
+def cluster(points: list[tuple[float, float]], cell_x: float, cell_y: float, merge: float = 0.8) -> list[list[int]]:
+    """Groups of indices of (lon, lat) points that would be drawn on top of each other. A cell is that many degrees
+    wide and high; cells are fixed to the map, so groups do not reshuffle while panning."""
+    cells: dict[tuple[int, int], list[int]] = {}
+    for i, (lon, lat) in enumerate(points):
+        cells.setdefault((math.floor(lon / cell_x), math.floor(lat / cell_y)), []).append(i)
+
+    def middle(idx: list[int]) -> tuple[float, float]:
+        return (sum(points[i][0] for i in idx) / len(idx), sum(points[i][1] for i in idx) / len(idx))
+    out: list[tuple[list[int], float, float]] = []
+    index: dict[tuple[int, int], list[int]] = {}                 # which groups have their middle in a cell
+
+    def cell(x: float, y: float) -> tuple[int, int]:
+        return math.floor(x / cell_x), math.floor(y / cell_y)
+    for idx in sorted(cells.values(), key=len, reverse=True):     # neighbours split by a cell border join up
+        x, y = middle(idx)
+        cx, cy = cell(x, y)
+        around = (k for i in (-1, 0, 1) for j in (-1, 0, 1) for k in index.get((cx + i, cy + j), ()))
+        near = next((k for k in around if math.hypot((x - out[k][1]) / cell_x, (y - out[k][2]) / cell_y) < merge), None)
+        if near is None:
+            index.setdefault((cx, cy), []).append(len(out))
+            out.append((idx, x, y))
+            continue
+        group, gx, gy = out[near]
+        out[near] = (group + idx, *middle(group + idx))
+        old, new = cell(gx, gy), cell(*out[near][1:])
+        if new != old:
+            index[old].remove(near)
+            index.setdefault(new, []).append(near)
+    return [g for g, _x, _y in out]

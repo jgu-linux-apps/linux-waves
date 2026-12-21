@@ -5,6 +5,7 @@ connects, moves its tuner to the right band and tunes. The tuner is shared: when
 user is asked first. "Talking now" and hopping between frequencies come from the receiver's real spectrum."""
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Callable
@@ -16,13 +17,14 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from core.i18n import N_, _  # noqa: E402
-from core.models import ReceiverState, ReceiverStatus, SpectrumFrame  # noqa: E402
+from core.models import ReceiverBand, ReceiverState, ReceiverStatus, SpectrumFrame  # noqa: E402
 from modules.world_sdr import airfields, ports, railways  # noqa: E402
 from modules.world_sdr.airfields import CONTINUOUS, AirChannel, Airfield, Follower, band_for, receivers_for  # noqa: E402
 
 if TYPE_CHECKING:
     from .listen_bar import ListenBar
 
+log = logging.getLogger(__name__)
 ROLES = {"TWR": N_("Tower"), "APP": N_("Approach"), "GND": N_("Ground"), "DEL": N_("Delivery"), "ATIS": N_("ATIS (recorded weather)"),
          "INFO": N_("Information"), "RDO": N_("Airfield radio")}
 MAX_ASKED = 5
@@ -62,6 +64,7 @@ RAIL = Service("FM", railways.RECEIVER_KM, 150e6, 154e6, railways.lines_near, ra
                lambda: _("Channels R1–R7 are the same in all of Poland. Which line uses which comes from hobbyist lists "
                          "and may be out of date. Lines with digital GSM-R cannot be heard."),
                N_("When your channel is quiet, hops to another train channel of this band where somebody is talking."))
+SWITCH_MS = 6000           # a band switch takes a receiver about a second or two
 HOLD_S = 30.0              # after a click stay there this long before following a voice elsewhere
 
 
@@ -70,10 +73,13 @@ class StationList:
         self.bar, self.ctx, self.service = bar, bar.ctx, service
         self.follower = Follower()
         self.pending: tuple[str, float] | None = None       # (receiver key, hz) to go to once connected
+        self._retried = False
+        self._begun = True
         self._job = 0                                       # a newer Listen click cancels an older search
         self._open: set[str] = set()
         self._labels: dict[tuple[str, float], tuple[Gtk.Label, Gtk.Button]] = {}
         self._heads: dict[str, tuple[Gtk.Label, tuple[float, ...]]] = {}
+        self._rows: dict[str, Adw.ExpanderRow] = {}
         self._band = ""
         self._hop_at = 0.0
         self._hold = False
@@ -144,7 +150,7 @@ class StationList:
 
     # ---------------------------------------------------------------- rows
     def fill(self, box: Gtk.ListBox) -> None:
-        self._labels, self._heads = {}, {}
+        self._labels, self._heads, self._rows = {}, {}, {}
         rows = self.fields()
         if not rows:
             box.append(Adw.ActionRow(title=_("No airfield near this place"), subtitle=_("Set a place under “Near:”.")))
@@ -176,6 +182,7 @@ class StationList:
         row = Adw.ExpanderRow(title=_esc(_(field.name)), subtitle=_esc(" • ".join(parts)), title_lines=1,
                               subtitle_lines=1)
         self._keep_open(row, field.ident)
+        self._rows[field.ident] = row
         state = {c: self.reachable(field, c.hz) for c in field.channels}
         now = Gtk.Label(css_classes=["lw-live-tag"], valign=Gtk.Align.CENTER, visible=False)
         row.add_suffix(now)
@@ -222,17 +229,27 @@ class StationList:
 
     # ---------------------------------------------------------------- Listen
     def _say(self, text: str) -> None:
-        self.bar.panel.message.set_label(text)
+        self.bar.panel.note(text)
+
+    def cancel(self) -> None:
+        self._job += 1
+        self.pending = None
+
+    def resume(self, hz: float) -> bool:
+        """Listen again to the station picked here, if that is what played last."""
+        if self._chosen is None or abs(self._chosen[1].hz - hz) > 1000:
+            return False
+        self.listen(*self._chosen)
+        return True
 
     def listen(self, field: Airfield, channel: AirChannel) -> None:
-        for lst in self.bar.lists.values():          # the newest click wins, also over the other tile
-            lst._job += 1
-            lst.pending = None
+        self.bar.cancel_search()                     # the newest click wins, also over the other tile
         self._chosen = (field, channel)
         self._hold, self._hop_at = field.ident != "all", 0.0     # "all channels" is there to be followed
         self.follower.reset()
         st = self.ctx.receiver_state
-        if st.status is ReceiverStatus.CONNECTED and self._near(st, field) and band_for(st.info, channel.hz):
+        self._retried = False
+        if st.status is ReceiverStatus.CONNECTED and self._near(st, field) and self._band_here(channel.hz):
             self._go(channel.hz)
             return
         self._search(self._job, field, channel, list(self._receivers(field)))    # it empties its queue
@@ -243,8 +260,10 @@ class StationList:
         while queue:
             r = queue.pop(0)
             info = self.bar._info(r)
-            if band_for(info, channel.hz):
-                self.pending = (self._key(r.address), channel.hz)
+            band = band_for(info, channel.hz)
+            log.info("%s %.4f MHz: %s, band %s", field.name, channel.mhz, r.address, band.name if band else None)
+            if band:
+                self._wait_for(self._key(r.address), channel.hz)
                 khz = channel.hz / 1000
                 self.bar.panel.address.set_text(r.address)
                 self.bar.panel.set_tuning(khz, self.service.mode, send=False)
@@ -266,6 +285,18 @@ class StationList:
                                                                                     mhz=channel.mhz))
         self.bar.refresh(force=True)
 
+    def _band_here(self, hz: float) -> ReceiverBand | None:
+        """The connected receiver's band for the frequency. Its answer at connect time may lack the band ranges;
+        then the ranges it gave when it was asked before count, matched by name."""
+        st = self.ctx.receiver_state
+        band = band_for(st.info, hz)
+        if band is not None or st.info is None:
+            return band
+        for address, (info, _error) in self.bar._checked.items():
+            if info is not None and self._key(address) == st.address and (known := band_for(info, hz)) is not None:
+                return next((b for b in st.info.bands if b.id and b.name == known.name), None)
+        return None
+
     def _go(self, hz: float) -> None:
         """On the connected receiver: tune, or switch its band first."""
         st = self.ctx.receiver_state
@@ -273,7 +304,8 @@ class StationList:
         if st.band_lo_hz <= hz <= st.band_hi_hz:
             self.bar.panel.set_tuning(khz, self.service.mode, send=True)
             return
-        band = band_for(st.info, hz)
+        band = self._band_here(hz)
+        log.info("%s: to %.4f MHz, band %s, %s listening", st.address, hz / 1e6, band.name if band else None, st.info.users)
         if band is None or not band.id:
             self._say(_("This receiver has no band for this"))
             return
@@ -299,12 +331,40 @@ class StationList:
             return
         self._say(_("Switching the receiver band (for every listener)…"))
         self.ctx.runner.submit(self.ctx.receiver.select_band(band_id, khz, self.service.mode), on_error=lambda e: self._say(str(e)))
+        job = self._job
+        GLib.timeout_add(SWITCH_MS, lambda: self._check_switch(job, address, khz * 1000) and False)
+
+    def _wait_for(self, address: str, hz: float) -> None:
+        """Go to hz once connected. When the same receiver is connected again, its old connection is still
+        reporting: nothing counts until the new one has begun."""
+        st = self.ctx.receiver_state
+        self.pending = (address, hz)
+        self._begun = st.address != address or st.status is not ReceiverStatus.CONNECTED
+
+    def _check_switch(self, job: int, address: str, hz: float) -> None:
+        """The receiver did not move: connect to it afresh, once, which is what helps when done by hand."""
+        st = self.ctx.receiver_state
+        if job != self._job or st.status is not ReceiverStatus.CONNECTED or st.address != address:
+            return
+        if st.band_lo_hz <= hz <= st.band_hi_hz:
+            return
+        log.warning("%s stayed on %s after a band switch%s", address, st.band_name or st.band_id,
+                    "" if self._retried else ": connecting again")
+        if self._retried:
+            self._say(_("The receiver did not change its band. Try again in a moment."))
+            return
+        self._retried = True
+        self._wait_for(address, hz)
+        self.ctx.sdr_connect(address, hz / 1000, self.service.mode)
 
     def update(self, st: ReceiverState) -> None:
         if st.status is not ReceiverStatus.CONNECTED or st.band_id != self._band:
             self._band = st.band_id
             self.follower.reset()
         if self.pending is None or st.address != self.pending[0]:
+            return
+        if not self._begun:
+            self._begun = st.status in (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING)
             return
         if st.status in (ReceiverStatus.ERROR, ReceiverStatus.BUSY, ReceiverStatus.DISCONNECTED):
             self.pending = None
@@ -380,4 +440,7 @@ class StationList:
             if listening and self._chosen is not None and abs(self._chosen[1].hz - here) <= 1000:
                 listening = self._chosen[0].ident == ident      # a shared channel: mark the one that was picked
             tag.set_visible(talking or listening)
+            row = self._rows.get(ident)
+            if row is not None:
+                (row.add_css_class if listening else row.remove_css_class)("lw-playing")
             tag.set_label(_("talking now") if talking else _("you are listening"))

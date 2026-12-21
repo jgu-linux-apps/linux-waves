@@ -6,6 +6,7 @@ finder does), a receiver's bands are asked only on Check, and a band is switched
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import gi
@@ -15,8 +16,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from core.i18n import _  # noqa: E402
-from core.models import PublicReceiver, ReceiverState, ReceiverStatus  # noqa: E402
+from core.models import PttLink, PttState, PublicReceiver, ReceiverState, ReceiverStatus, VoiceServer  # noqa: E402
 from modules.world_sdr.listen import CATEGORIES, Category, distance_km, fits, matching_bands, search_places  # noqa: E402
+
+from .now_card import NowCard  # noqa: E402
 
 if TYPE_CHECKING:
     from app.context import AppContext
@@ -24,6 +27,7 @@ if TYPE_CHECKING:
     from .receiver_panel import ReceiverPanel
 
 NEAREST = 6
+BUSY = (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING, ReceiverStatus.CONNECTED)
 
 
 def _esc(text: str) -> str:
@@ -69,15 +73,15 @@ class ListenBar(Gtk.Box):
         top.append(self.place_btn)
         self.append(top)
 
-        tiles = Gtk.Box(spacing=6, homogeneous=True)
+        tiles = Gtk.Box(spacing=6, homogeneous=True)          # v0.0.9: one line each, the list gets the room
         self.tiles: dict[str, Gtk.ToggleButton] = {}
         first = None
         for cat in CATEGORIES:
-            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            v.append(Gtk.Image(icon_name=cat.icon, pixel_size=22))
+            v = Gtk.Box(spacing=7, halign=Gtk.Align.CENTER)
+            v.append(Gtk.Image(icon_name=cat.icon, pixel_size=18))
             v.append(Gtk.Label(label=_(cat.title), css_classes=["lw-tile-title"], ellipsize=3))
-            v.append(Gtk.Label(label=_(cat.short), css_classes=["lw-tile-sub"], ellipsize=3))
-            b = Gtk.ToggleButton(child=v, css_classes=["lw-listen-tile"], tooltip_text=_(cat.about))
+            b = Gtk.ToggleButton(child=v, css_classes=["lw-listen-tile"],
+                                 tooltip_text=f"{_(cat.short)}\n{_(cat.about)}")
             if first is None:
                 first = b
             else:
@@ -105,27 +109,21 @@ class ListenBar(Gtk.Box):
         self.results = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list", "lw-listen-list"])
         # at least two rows; dragging the line under the panel down gives the list more room
         self.results_box.append(Gtk.ScrolledWindow(child=self.results, hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                                   vexpand=True, min_content_height=112))
+                                                   vexpand=True, min_content_height=160))
         self.append(self.results_box)
 
-        # now playing: receiver, frequency, level; the panel's message line sits under it
-        self.now = Gtk.Box(spacing=10, css_classes=["lw-now-playing"])
-        self.now_icon = Gtk.Image(icon_name="media-playback-start-symbolic", pixel_size=18)
-        self.now.append(self.now_icon)
-        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
-        self.now_title = Gtk.Label(xalign=0, css_classes=["lw-now-title"], ellipsize=3)
-        col.append(self.now_title)
-        self.now_col = col
-        self.now.append(col)
+        # now playing: the window puts this card above the map or the list; the panel's message line is its last row
+        self.now = NowCard(self.reconnect, self.disconnect_all)
+        self.now_title, self.now_detail, self.now_col = self.now.title, self.now.detail, self.now.col
+        self.stop_btn = self.now.stop_btn
+        self.on_voice_connect: Callable[[VoiceServer], None] | None = None      # set by the window
+        self.on_place: Callable[[], None] | None = None                         # set by the window: the map moves there
+        # what Connect goes back to: ("sdr", name) or ("voice", server)
+        self._last: tuple[str, object] | None = (("sdr", ctx.settings.sdr_address) if ctx.settings.sdr_address else None)
         self.offer_btn = Gtk.Button(css_classes=["lw-chip"], visible=False, valign=Gtk.Align.CENTER,
                                     tooltip_text=_("Retunes this receiver for every listener, not only for you"))
         self.offer_btn.connect("clicked", lambda _b: self._take_offer())
-        self.now.append(self.offer_btn)
-        self.stop_btn = Gtk.Button(label=_("Disconnect"), css_classes=["lw-chip"], valign=Gtk.Align.CENTER,
-                                   visible=False)
-        self.stop_btn.connect("clicked", lambda _b: self.ctx.sdr_disconnect())
-        self.now.append(self.stop_btn)
-        self.append(self.now)
+        self.now.actions.append(self.offer_btn)
         self._update_place()
 
     # ---------------------------------------------------------------- place
@@ -151,6 +149,8 @@ class ListenBar(Gtk.Box):
         self.place_btn.popdown()
         self._update_place()
         self.refresh(force=True)
+        if self.on_place is not None:
+            self.on_place()
         return True
 
     # ---------------------------------------------------------------- category and list
@@ -346,6 +346,64 @@ class ListenBar(Gtk.Box):
         self.panel.connect_to(r)
 
     # ---------------------------------------------------------------- now playing
+    def _show_now(self, **state) -> None:
+        self.now.show_state(**state)
+
+    def update_voice(self, state: PttState) -> None:
+        """The voice server changed: the card follows it unless a web receiver is on (that one wins, it is newer)."""
+        if self.ctx.receiver_state.status not in BUSY:
+            self._show_voice(state)
+
+    def _show_voice(self, state: PttState) -> None:
+        srv = state.server
+        talk = state.link is PttLink.CONNECTED and srv is not None
+        self.panel.message.set_visible(not talk)             # that line is about web receivers
+        if talk:
+            self._last = ("voice", srv)
+            detail = _("{n} online • you are {name}").format(n=state.users_online, name=state.username)
+            if state.talking:
+                detail = _("talking: {names}").format(names=", ".join(state.talking[:3]))
+            title = f"{srv.title} · {state.channel}" if state.channel and state.channel != srv.title else srv.title
+            self._show_now(live=True, busy=True, caption=_("Voice server: you can talk here"), title=title, detail=detail)
+        elif state.link is PttLink.CONNECTING and srv is not None:
+            self._show_now(live=False, busy=True, caption=_("Voice server"), title=_("Connecting to {server}…").format(
+                server=srv.title))
+        elif self._last is not None:
+            kind, what = self._last
+            self._show_now(live=False, busy=False, caption=_("Nothing is playing. Last time:"),
+                           title=what.title if kind == "voice" else str(what))
+        else:
+            self._show_now(live=False, busy=False, caption=_("Nothing is playing"),
+                           title=_("Pick what to listen to"), can_connect=False)
+
+    def cancel_search(self) -> None:
+        """A Listen click may still be asking receivers; a later answer must not start playing."""
+        for lst in self.lists.values():
+            lst.cancel()
+
+    def disconnect_all(self) -> None:
+        self.cancel_search()
+        if self.ctx.receiver_state.status in BUSY:
+            self.ctx.sdr_disconnect()
+        if self.ctx.ptt_state.link in (PttLink.CONNECTED, PttLink.CONNECTING):
+            self.ctx.ptt_disconnect()
+
+    def reconnect(self) -> None:
+        if self._last is None:
+            return
+        kind, what = self._last
+        if kind == "voice":
+            if self.on_voice_connect is not None:
+                self.on_voice_connect(what)
+            return
+        # the station that was playing, with its band; else the receiver as it was
+        khz = self.ctx.settings.sdr_frequency_khz
+        for lst in self.lists.values():
+            if lst.resume(khz * 1000):
+                return
+        self.panel.address.set_text(self.ctx.settings.sdr_address)
+        self.ctx.sdr_connect(self.ctx.settings.sdr_address, khz, self.ctx.settings.sdr_mode)
+
     def offer(self, band_name: str, band_id: str = "") -> None:
         self._offer_id = band_id
         self.offer_btn.set_label(_("Switch to {band}").format(band=band_name))
@@ -372,13 +430,10 @@ class ListenBar(Gtk.Box):
 
     def update(self, st: ReceiverState) -> None:
         live = st.status is ReceiverStatus.CONNECTED and st.info is not None
-        busy = st.status in (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING, ReceiverStatus.CONNECTED)
-        self.stop_btn.set_visible(busy)
+        busy = st.status in BUSY
         if not live:
             self.offer_btn.set_visible(False)
-        self.now_icon.set_from_icon_name("media-playback-start-symbolic" if live else
-                                         "content-loading-symbolic" if busy else "media-playback-stop-symbolic")
-        (self.now.add_css_class if live else self.now.remove_css_class)("on")
+        self.panel.message.set_visible(True)
         if live:
             station = next((n for lst in self.lists.values() if (n := lst.name_at(st))), "")
             name = station or st.band_name or st.info.name or st.address
@@ -389,11 +444,13 @@ class ListenBar(Gtk.Box):
                 name = f"{' / '.join(cats)} · {name}"
             level = (f" · {st.rssi_db:.0f} dB" if st.rssi_db is not None else
                      f" · {st.rssi_dbm:.0f} dBm" if st.rssi_dbm is not None else "")
-            self.now_title.set_label(f"{name} · {st.frequency_khz / 1000:.4f} MHz {st.mode}{level}")
+            detail = f"{st.frequency_khz / 1000:.4f} MHz {st.mode}{level}"
+            self._last = ("sdr", name)
+            self._show_now(live=True, busy=True, caption=_("Now playing"), title=name, detail=detail)
         elif busy:
-            self.now_title.set_label(_("Connecting…"))
+            self._show_now(live=False, busy=True, caption=_("Web receiver"), title=_("Connecting…"))
         else:
-            self.now_title.set_label(_("Not playing. Pick what to listen to above."))
+            self._show_voice(self.ctx.ptt_state)
         if self.offer_btn.get_visible() and st.band_name and st.band_name in self.offer_btn.get_label():
             self.offer_btn.set_visible(False)
         # tiles: green when the connected receiver's band covers the service

@@ -1019,7 +1019,7 @@ CATALOG: dict[str, str] = {
     'Frequencies: OurAirports, {date}. Volunteers keep the list, so some may be out of date.':
         'Częstotliwości: OurAirports, {date}. Listę prowadzą wolontariusze, więc niektóre mogą być nieaktualne.',
     'Switch the receiver for everyone?':
-        'Przełączyć odbiornik wszystkim?',
+        'Ktoś jeszcze słucha tego odbiornika. Przełączyć?',
     "Saved by the receiver's owner":
         'Zapisane przez właściciela odbiornika',
     'No public receiver near {airfield} has {mhz:.3f} MHz.':
@@ -1033,7 +1033,7 @@ CATALOG: dict[str, str] = {
     'no receiver nearby':
         'brak odbiornika',
     '{name} has one tuner. To hear {mhz:.3f} MHz it must move to “{band}”, also for the other people listening now ({n}).':
-        '{name} ma jeden tuner. Żeby słyszeć {mhz:.3f} MHz, musi przejść na „{band}”, także u innych osób, które teraz słuchają ({n}).',
+        '{name} to jedno prawdziwe radio wspólne dla wszystkich słuchaczy. Żeby odebrać {mhz:.3f} MHz, musi przejść na „{band}”. Inne osoby, które teraz słuchają ({n}), też zostaną przełączone i stracą to, czego słuchały.',
     '{role} {mhz:.3f} MHz: finds a nearby receiver and tunes it. A receiver has one tuner for all its listeners.':
         '{role} {mhz:.3f} MHz: znajduje pobliski odbiornik i go stroi. Odbiornik ma jeden tuner dla wszystkich słuchaczy.',
     'Looking for a receiver near {airfield}: asking {name}…':
@@ -1088,4 +1088,39 @@ CATALOG: dict[str, str] = {
         'Gdy na Twoim kanale jest cisza, przeskakuje na inny kanał pociągowy w tym paśmie, na którym ktoś mówi.',
     'Channels R1–R7 are the same in all of Poland. Which line uses which comes from hobbyist lists and may be out of date. Lines with digital GSM-R cannot be heard.':
         'Kanały R1–R7 są takie same w całej Polsce. Przypisanie linii do kanałów pochodzi z list hobbystów i może być nieaktualne. Linii z cyfrowym GSM-R nie da się słuchać.',
+    # v0.0.9: now-playing card, readable map
+    'The receiver did not change its band. Try again in a moment.': 'Odbiornik nie zmienił pasma. Spróbuj ponownie za chwilę.',
+    'Voice server: you can talk here': 'Serwer rozmów: tu możesz też mówić',
+    'Now playing': 'Teraz gra',
+    'Voice server': 'Serwer rozmów',
+    'Web receiver': 'Odbiornik internetowy',
+    'Nothing is playing. Last time:': 'Nic nie gra. Ostatnio:',
+    'Nothing is playing': 'Nic nie gra',
+    'Pick what to listen to': 'Wybierz, czego chcesz posłuchać',
+    'My area': 'Moja okolica',
+    'The surroundings of your place': 'Okolice Twojej miejscowości',
+    'The whole of Poland': 'Cała Polska',
+    'World': 'Świat',
+    'Blue: voice servers, Mumble or FRN (approximate position; people online now for Mumble). Amber: public web receivers; a number is a group, click it to come closer. Pale: full, or it works only in a web browser.': 'Niebieskie: serwery rozmów, Mumble lub FRN (położenie przybliżone; dla Mumble liczba osób online). Żółte: publiczne odbiorniki internetowe; liczba oznacza grupę, kliknij ją, aby przybliżyć. Blade: zajęte albo działające tylko w przeglądarce.',
+    'SDR RECEIVERS': 'ODBIORNIKI SDR',
+    'Playing now': 'Gra teraz',
+    'Close': 'Zamknij',
+    'Real people, run by its owner.': 'Prawdziwi ludzie, serwer prowadzi jego właściciel.',
+    'LIVE • {s} SERVERS • {n} RECEIVERS': 'NA ŻYWO • {s} SERWERÓW • {n} ODBIORNIKÓW',
+    '{n} receivers in one place': 'Odbiorniki w jednym miejscu: {n}',
+    'Short wave, 0–30 MHz.': 'Fale krótkie, 0–30 MHz.',
+    '{n} online': 'online: {n}',
+    '{n} users': 'użytkownicy: {n}',
+    'and {n} more': 'i jeszcze {n}',
+    'listeners {n}/{m}': 'słuchacze {n}/{m}',
+    'Often VHF/UHF: airports, ports, railway. Its tuner is shared by all listeners.': 'Często VHF/UHF: lotniska, porty, kolej. Tuner jest wspólny dla wszystkich słuchaczy.',
+    'It works only in a web browser.': 'Działa tylko w przeglądarce.',
+    'Stops what plays now: {name}.': 'Zatrzyma to, co gra teraz: {name}.',
+    'Listen here': 'Słuchaj tutaj',
+    'Connects again to what you listened to last': 'Łączy ponownie z ostatnio wybraną stacją',
+    'Stops the sound and leaves the receiver or voice server': 'Zatrzymuje dźwięk i rozłącza odbiornik albo serwer rozmów',
+    'Choose a station on the list or a receiver on the map.': 'Wybierz stację z listy albo odbiornik na mapie.',
+    'Enlarge': 'Powiększ',
+    'A taller or a lower spectrum': 'Wyższe albo niższe widmo',
+    'Make smaller': 'Zmniejsz',
 }

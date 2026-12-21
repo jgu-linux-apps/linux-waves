@@ -207,10 +207,12 @@ class SpectrumCanvas(Gtk.DrawingArea):
         left, pw = self._plot_x(w)
         f = self.frame
         if self.view == "spectrum":
-            spec_h = max(80.0, h * 0.46)
+            low = h < 130
+            spec_h = h - 10.0 if low else max(80.0, h * 0.46)       # a low strip: only the spectrum, no sliver of waterfall
             self._draw_spectrum(cr, left, 18, pw, spec_h - 40, f)
             self._draw_freq_axis(cr, left, spec_h - 4, pw, f)
-            self._draw_waterfall(cr, 0, spec_h + 6, w, h - spec_h - 6, f, left, pw)
+            if not low:
+                self._draw_waterfall(cr, 0, spec_h + 6, w, h - spec_h - 6, f, left, pw)
         else:
             self._draw_freq_axis(cr, left, 18, pw, f)
             self._draw_waterfall(cr, 0, 28, w, h - 28, f, left, pw)
@@ -425,6 +427,10 @@ class SpectrumPanel(Gtk.Box):
             b.connect("toggled", self._mode_toggled, m)
             self.mode_buttons[m] = b
             bar.append(b)
+        self.size_btn = Gtk.Button(label=_("Enlarge"), css_classes=["lw-chip"], valign=Gtk.Align.CENTER,
+                                   margin_bottom=4, margin_end=4, visible=False,
+                                   tooltip_text=_("A taller or a lower spectrum"))      # WORLD SDR only
+        bar.append(self.size_btn)
         self.append(bar)
         self.canvas = SpectrumCanvas(palette, on_tune)
         frame = Gtk.Box(margin_start=6, margin_end=6, margin_top=6, margin_bottom=6)

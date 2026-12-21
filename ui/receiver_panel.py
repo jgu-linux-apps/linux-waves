@@ -3,6 +3,7 @@ see the connection state. An OpenWebRX receiver has one tuner for everybody: swi
 explicit action here."""
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
     from app.context import AppContext
 
 # Hand-picked shortcuts the user clicks; nothing is tuned or scanned automatically.
+NOTE_S = 8.0
 BANDS = (("MW", 999.0, "AM"), ("49 m", 6070.0, "AM"), ("41 m", 7300.0, "AM"), ("40 m", 7074.0, "USB"),
          ("31 m", 9500.0, "AM"), ("25 m", 11800.0, "AM"), ("20 m", 14200.0, "USB"))
 
@@ -41,6 +43,8 @@ class ReceiverPanel(Gtk.Box):
         self._on_saved = on_saved
         self._updating = False
         self._tune_source = 0
+        self._note_at: tuple = ()
+        self._note_until = 0.0
         s = ctx.settings
 
         head = Gtk.Box(spacing=10, margin_start=14, margin_end=12, margin_top=10)
@@ -86,7 +90,7 @@ class ReceiverPanel(Gtk.Box):
         self.append(row)
 
         self.message = Gtk.Label(xalign=0, css_classes=["lw-rx-message"], wrap=True, margin_start=14,
-                                 margin_end=12, label=_("Not connected. Enter an address and press Connect."))
+                                 margin_end=12, label=_("Choose a station on the list or a receiver on the map."))
         self.append(self.message)
 
         tune = Gtk.Box(spacing=8, margin_start=14, margin_end=12)
@@ -166,6 +170,9 @@ class ReceiverPanel(Gtk.Box):
         self.message.set_margin_start(0)
         self.message.set_margin_end(0)
         self.insert_child_after(self.listen, head)
+        head.set_visible(False)                      # v0.0.9: the now-playing card says all this, larger
+        self.listen.set_margin_top(12)
+        self.listen.set_vexpand(True)
         self.advanced = Gtk.Expander(child=advanced, margin_start=14, margin_end=12, margin_bottom=10,
                                      expanded=ctx.settings.sdr_advanced, css_classes=["lw-advanced"])
         self.advanced.set_label_widget(Gtk.Label(label=_("Advanced: address, frequency, mode, receiver band"),
@@ -303,6 +310,12 @@ class ReceiverPanel(Gtk.Box):
                           on_error=lambda e: self.message.set_label(str(e)))
 
     # ---------------------------------------------------------------- state
+    def note(self, text: str) -> None:
+        """A message about the last click. Level updates come five times a second and must not wipe it at once."""
+        st = self.ctx.receiver_state
+        self._note_at, self._note_until = (st.status, st.address, st.band_id, st.frequency_khz), time.monotonic() + NOTE_S
+        self.message.set_label(text)
+
     def update(self, st: ReceiverState) -> None:
         cls = STATUS_CLASS[st.status]
         for c in ("off", "wait", "on", "warn", "err"):
@@ -326,7 +339,10 @@ class ReceiverPanel(Gtk.Box):
                 details.append(_("users {n}/{m}").format(n=st.info.users, m=st.info.users_max))
             if details:
                 parts.append(" • ".join(details))
-        if parts:
+        where = (st.status, st.address, st.band_id, st.frequency_khz)
+        if where != self._note_at:
+            self._note_until = 0.0                   # something happened: the note has done its job
+        if parts and time.monotonic() >= self._note_until:
             self.message.set_label(" — ".join(parts))
         if st.status is ReceiverStatus.CONNECTED and st.rssi_dbm is not None:
             _lvl, s_label = s_meter_dbm(st.rssi_dbm)

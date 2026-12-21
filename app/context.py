@@ -49,6 +49,7 @@ class AppContext:
     live_frn: Any = None                           # app.frn_live.LiveFRN (v0.0.6)
     keyring: Any = None                            # app.credentials.KeyringStore (FRN password)
     ptt_state: PttState = field(default_factory=PttState)
+    _sdr_wanted: bool = False
     _channel_id: str | None = None
     _ptt_connecting: Any = None
     server_status: dict = field(default_factory=dict)   # address -> ServerStatus (last ping)
@@ -261,12 +262,23 @@ class AppContext:
         self.settings.sdr_frequency_khz, self.settings.sdr_mode = frequency_khz, mode
         if self.receiver is None or self.runner is None:
             return
+        joining = self._ptt_connecting is not None and not self._ptt_connecting.done()
+        if joining or self.ptt_state.link in (PttLink.CONNECTED, PttLink.CONNECTING):
+            self.ptt_disconnect()            # one source at a time: a conversation and a receiver never overlap
+        self._sdr_wanted = True              # its state arrives later; a voice server clicked before that must know
         self.runner.submit(self.receiver.open(address, frequency_khz, mode),
                            on_error=lambda e: log.error("receiver open failed: %s", e))
 
     def sdr_disconnect(self) -> None:
+        self._sdr_wanted = False
         if self.receiver is not None and self.runner is not None:
             self.runner.submit(self.receiver.close(), on_error=lambda e: log.warning("close: %s", e))
+
+    def _stop_receiver(self) -> None:
+        """A voice server is about to be joined: the web receiver goes quiet first."""
+        if self._sdr_wanted or self.receiver_state.status in (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING,
+                                                              ReceiverStatus.CONNECTED):
+            self.sdr_disconnect()
 
     def sdr_tune(self, frequency_khz: float, mode: str, on_error=None) -> None:
         self.settings.sdr_frequency_khz, self.settings.sdr_mode = frequency_khz, mode
@@ -362,6 +374,7 @@ class AppContext:
             self.live_mumble = self.live_ptt
         if self.live_mumble is None or self.runner is None or not server.connectable:
             return False
+        self._stop_receiver()
         self._use_session(self.live_mumble)
         name = username.strip()[:64] or self.ensure_username()
         self.settings.ptt_username = name
@@ -408,6 +421,7 @@ class AppContext:
                 or account.problems()):
             return False
         self.save_frn_account(account, remember_password=remember_password)
+        self._stop_receiver()
         self._use_session(self.live_frn)
         self.live_frn.set_audio(noise_suppression=self.audio.noise_gate, echo_cancel=self.audio.echo_cancel,
                                 mic_level=self.audio.mic_level)

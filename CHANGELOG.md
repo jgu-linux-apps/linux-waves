@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.0.9 – 2026-12-21
+
+### Changed
+- World map: fills its tab, opens on the surroundings of your place, names cities, keeps the shape of countries when
+  zoomed in, and gathers receivers into numbered groups. A click shows what a marker is; the button connects.
+- A large "Now playing" card with Connect and a red Disconnect under each other, in WORLD SDR, WORLD MAP and
+  wherever something plays. Connect goes back to the last station. The left column has the same pair of buttons.
+- WORLD SDR: compact category buttons, a taller station list with the playing station in green, a low spectrum
+  strip with *Enlarge*.
+
+### Fixed
+- The WORLD MAP tab left the lower half of the centre empty.
+- A web receiver and a voice server could play at the same time. Starting one now stops the other.
+- A Disconnect clicked while a receiver was being replaced could get lost.
+- Listen in another tile (Railway, then Ports) could do nothing on a receiver that did not change its band: the app
+  connects to it again once. Messages about a click stay for 8 seconds instead of vanishing at once.
+
 ## 0.0.8 – 2026-12-21
 
 ### Added

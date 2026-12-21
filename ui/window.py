@@ -79,6 +79,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._subs = []
         self._playback_level = 0.0
         self._live_key: tuple = ()
+        self._tab = "world_ptt"
         self._dir_cache: tuple = (None, [])
         self._mic_level = 0.0
         self._ptt_shown: tuple = ()
@@ -123,6 +124,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._refresh_community()
         if ctx.map_live():               # real voice servers at once (positions are built in), counts follow
             self._update_live_marker(None)
+            self.map.show_home()
             GLib.timeout_add(400, lambda: ctx.refresh_map_data() and False)
         if ctx.channels.current:
             self._on_channel(ctx.channels.current)
@@ -192,11 +194,20 @@ class MainWindow(Adw.ApplicationWindow):
         center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
         self.header = ChannelHeader(pal)
         center.append(self.header)
+        self.receiver = ReceiverPanel(ctx)
+        self.receiver.set_visible(False)            # shown in the WORLD SDR tab
+        self.now = self.receiver.listen.now         # what plays and Disconnect: on top in every tab that needs it
+        self.receiver.listen.on_voice_connect = lambda srv: self._connect_server(srv, ctx.ensure_username(), "", False)
+        self.now.set_visible(False)
+        center.append(self.now)
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
         self.paned = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, wide_handle=False, vexpand=True,
                                shrink_start_child=False, shrink_end_child=False)
         self.map = MapPanel(pal, on_select=self._on_station, on_connect=self._connect_station,
-                            on_show_receivers=self._show_public_receivers)
+                            on_show_receivers=self._show_public_receivers,
+                            on_disconnect=self.receiver.listen.disconnect_all,
+                            home=lambda: self.receiver.listen.home()[0], now_playing=self._playing_name)
+        self.receiver.listen.on_place = self.map.show_home
         self.map.add_css_class("lw-panel")
         self.map.set_size_request(-1, 220)
         self.spectrum = SpectrumPanel(pal, on_tune=ctx.spectrum_tune, on_mode=ctx.set_mode,
@@ -212,22 +223,19 @@ class MainWindow(Adw.ApplicationWindow):
                                on_scan_stop=self._scan_stopped, sensitivity=ctx.settings.scan_sensitivity)
         self.dial.attach_wheel(self.spectrum.canvas)
         self.dial.set_visible(False)                # shown in the WORLD SDR tab
-        analyser = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.analyser = analyser = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.spectrum.set_vexpand(True)
         analyser.append(self.spectrum)
         analyser.append(self.dial)
         self.paned.set_end_child(analyser)
-        self.receiver = ReceiverPanel(ctx)
-        self.receiver.set_visible(False)            # shown in the WORLD SDR tab
         # the line between the receiver panel and the map/analyser can be dragged: a taller panel shows more
         # receivers in its list (v0.0.6)
         dash = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, wide_handle=True, vexpand=True,
-                         start_child=self.receiver, end_child=self.paned, resize_start_child=False,
+                         start_child=self.receiver, end_child=self.paned, resize_end_child=False,
                          shrink_start_child=False, shrink_end_child=False, css_classes=["lw-rx-split"])
         self.rx_split = dash
         self._split_save = 0
-        if ctx.settings.sdr_split:
-            dash.set_position(ctx.settings.sdr_split)
+        self.spectrum.size_btn.connect("clicked", self._toggle_spectrum_size)
         dash.connect("notify::position", self._split_moved)
         self.stack.add_named(dash, "dashboard")
         for key, (icon, title, body_text) in PLANNED.items():
@@ -274,7 +282,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _split_moved(self, paned: Gtk.Paned, _p: object) -> None:
         if not paned.props.position_set or not self.receiver.get_visible():
             return
-        self.ctx.settings.sdr_split = paned.get_position()
+        pos = paned.get_position()                  # at the very bottom: "as tall as fits", also in a larger window
+        self.ctx.settings.sdr_list_height = 0 if pos >= paned.props.max_position - 2 else pos
         if self._split_save:
             GLib.source_remove(self._split_save)
 
@@ -283,6 +292,33 @@ class MainWindow(Adw.ApplicationWindow):
             self.ctx.save_settings()
             return GLib.SOURCE_REMOVE
         self._split_save = GLib.timeout_add(800, save)
+
+    def _toggle_spectrum_size(self, *_a: object) -> None:
+        self.ctx.settings.sdr_spectrum_big = not self.ctx.settings.sdr_spectrum_big
+        self.ctx.settings.sdr_list_height = 0
+        self.ctx.save_settings()
+        self._size_spectrum(True)
+
+    def _size_spectrum(self, sdr: bool) -> None:
+        """WORLD SDR: a low strip, so that the station list gets the room; one click makes it tall."""
+        big = self.ctx.settings.sdr_spectrum_big
+        self.spectrum.size_btn.set_visible(sdr)
+        self.spectrum.size_btn.set_label(_("Make smaller") if big else _("Enlarge"))
+        self.spectrum.set_size_request(-1, (330 if big else 150) if sdr else 170)
+        if sdr:
+            self.rx_split.set_position(self.ctx.settings.sdr_list_height or 10000)     # clamped to what fits
+
+    def _playing_name(self) -> str:
+        return self.now.title.get_label() if self.now.has_css_class("on") else ""
+
+    def _refresh_top(self) -> None:
+        """The demo channel header only where demo channels are; the now-playing card wherever something plays."""
+        playing = self.ctx.ptt_state.link in (PttLink.CONNECTED, PttLink.CONNECTING) or \
+            self.ctx.receiver_state.status in (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING,
+                                               ReceiverStatus.CONNECTED)
+        card = playing or self._tab in ("world_sdr", "world_map")
+        self.now.set_visible(card)
+        self.header.set_visible(not card)
 
     def _init_paned(self, paned: Gtk.Paned, _p: object) -> None:
         if not self._paned_init and paned.get_allocated_height() > 100:
@@ -356,9 +392,6 @@ class MainWindow(Adw.ApplicationWindow):
                 bp.add_setter(self.header.smeter, "content-width", 120)
                 bp.add_setter(self.settings_label, "visible", False)  # the buttons keep icon and tooltip
                 bp.add_setter(self.help_label, "visible", False)
-                # a narrow map has no room for the badge beside the legend: bottom centre, between the buttons
-                bp.add_setter(self.map.badge, "valign", Gtk.Align.END)
-                bp.add_setter(self.map.badge, "halign", Gtk.Align.CENTER)
             bp.add_setter(self.brand_sub, "visible", False)
             bp.add_setter(self.header.stats_box, "visible", False)   # values stay in the header tooltip
             bp.add_setter(self.header.stats_sep, "visible", False)
@@ -474,7 +507,8 @@ class MainWindow(Adw.ApplicationWindow):
         if server.needs_account:            # FRN: account form first, nothing is sent before "Log in"
             self.open_frn_login(server)
             return
-        self.select_tab("world_ptt")
+        if self._tab != "world_map":
+            self.select_tab("world_ptt")
         if not self.ctx.ptt_connect(server, username, password, remember=remember):
             self.toast(_("Voice servers are not available in this build."))
 
@@ -518,6 +552,11 @@ class MainWindow(Adw.ApplicationWindow):
         d.choose(self, None, done)
 
     def _on_ptt_state(self, state: PttState) -> None:
+        if state.link is PttLink.CONNECTING:
+            self.receiver.listen.cancel_search()      # a receiver found a moment later must not end this
+        self.receiver.listen.update_voice(state)
+        self._refresh_top()
+        self._mark_playing()
         self.channels.set_server(state)
         self.radio.set_live(state.link is PttLink.CONNECTED)
         self.radio.set_rf_linked(state.link is PttLink.CONNECTED and self.ctx.is_rf_linked(state.server))
@@ -533,8 +572,17 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_ptt_notice(self, code: str) -> None:
         self.toast(_(NOTICES[code]) if code in NOTICES else code)
 
+    def _mark_playing(self) -> None:
+        p = self.ctx.ptt_state
+        playing = {p.server.address} if p.link is PttLink.CONNECTED and p.server is not None else set()
+        if playing != self.map.canvas.playing:
+            self.map.canvas.playing = playing
+            self.map.canvas.queue_draw()
+            self.map.refresh_details()
+
     def _on_receiver(self, st: ReceiverState) -> None:
         self.receiver.update(st)
+        self._refresh_top()
         if st.status is ReceiverStatus.CONNECTED and st.frequency_khz:
             self.dial.set_frequency(st.frequency_khz * 1000)
         elif self.ctx.spectrum_source.kind == "real":
@@ -614,7 +662,8 @@ class MainWindow(Adw.ApplicationWindow):
         if rx.info.kind == "websdr":                 # closed browser protocol: Linux Waves cannot play it
             Gtk.UriLauncher.new(rx.address).launch(self, None, None, None)
             return
-        self.select_tab("world_sdr")
+        if self._tab != "world_map":              # on the map the card above it shows the result: stay there
+            self.select_tab("world_sdr")
         self.receiver.connect_to(rx)
 
     def _live_state(self) -> ReceiverState | None:
@@ -663,12 +712,29 @@ class MainWindow(Adw.ApplicationWindow):
             base = [s for s in self.ctx.stations if s.id != LIVE_STATION_ID
                     and not (real and s.kind is StationKind.SDR and not s.address)]
             stations, links = base + real, self.ctx.links
+        picked = False
         if st is not None and st.info is not None and st.info.lat is not None and st.info.lon is not None:
+            twin = next((s for s in real if self._same_receiver(s.address, st.address)), None)
+            if twin is not None:                  # one marker for it, not two on top of each other
+                stations.remove(twin)
+                picked = self.map.canvas.selected == twin
             stations.append(Station(LIVE_STATION_ID, st.info.name or st.address, StationKind.SDR, st.info.lat,
                                     st.info.lon, st.info.location or st.address, "", 0,
                                     _("Connected receiver — real audio, {khz:.2f} kHz {mode}").format(
                                         khz=st.frequency_khz, mode=st.mode)))
         self.map.canvas.set_data(stations, links)
+        if picked:
+            self.map.canvas.select(stations[-1])
+        else:
+            self.map.refresh_details()
+
+    @staticmethod
+    def _same_receiver(address: str, key: str) -> bool:
+        from modules.world_sdr.router import receiver_key
+        try:
+            return receiver_key(address) == key
+        except ValueError:
+            return False
 
     def _on_audio_level(self, lvl: AudioLevel) -> None:
         if lvl.source == "playback":
@@ -679,6 +745,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_tab(self, button: Gtk.ToggleButton, module_id: str) -> None:
         if not button.get_active():
             return
+        self._tab = module_id
+        self._refresh_top()
         if module_id in PLANNED:
             self.stack.set_visible_child_name(module_id)
         else:
@@ -687,6 +755,8 @@ class MainWindow(Adw.ApplicationWindow):
             self.spectrum.set_visible(module_id in ("world_ptt", "world_sdr"))
             self.receiver.set_visible(module_id == "world_sdr")
             self.dial.set_visible(module_id == "world_sdr")
+            self.analyser.set_visible(module_id != "world_map")      # else its empty box keeps half of the height
+            self._size_spectrum(module_id == "world_sdr")
             self.spectrum.set_demo_modes_visible(module_id != "world_sdr")
         self.ctx.bus.publish(Topic.NAVIGATE, module_id)
 

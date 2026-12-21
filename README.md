@@ -5,6 +5,10 @@
 Linux Waves looks and behaves like a modern radio station: push-to-talk channels, a world map of stations
 and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk) key.
 
+> **Version 0.0.9: a map and a centre you can read.** The map fills its tab, starts at your place, names cities
+> and gathers receivers into numbered groups. A large *Now playing* card has **Connect** and a red **Disconnect**
+> right under it. A receiver and a voice server never play at the same time any more.
+>
 > **Version 0.0.8: airports, ports and railway you can really listen to.** The tiles list airfields (civil and
 > military), Polish ports and railway lines near you with their frequencies. One *Listen* click finds a public
 > receiver, switches it to the right band and tunes it. **Follow the voice** moves to the frequency where
@@ -34,8 +38,8 @@ and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk)
 | ![Find receiver](docs/screenshots/find-receiver-pl.png) | ![Real spectrum from a public OpenWebRX](docs/screenshots/world-sdr-openwebrx-pl.png) |
 | ![Real spectrum from a public KiwiSDR](docs/screenshots/world-sdr-real-spectrum-pl.png) | |
 
-*The live-map screenshots show the real voice servers and public receivers. The real-spectrum screenshots are
-connected to the public KiwiSDR F5LFE (7.1 MHz, levels in dBm) and to the public OpenWebRX SP2SDK in Gdynia
+*The live-map screenshots show the real voice servers and public receivers. The two real-spectrum screenshots
+show the layout before 0.0.9; they are connected to the public KiwiSDR F5LFE (7.1 MHz, levels in dBm) and to the public OpenWebRX SP2SDK in Gdynia
 (on the band its owner set, levels in dB relative to the receiver's full scale). The other two WORLD SDR
 screenshots are connected to a local test receiver (127.0.0.1).*
 
@@ -44,6 +48,18 @@ screenshots are connected to a local test receiver (127.0.0.1).*
 | ![Airports](docs/screenshots/listen-airports-pl.png) | ![Ports](docs/screenshots/listen-ports-pl.png) | ![Railway](docs/screenshots/listen-railway-pl.png) |
 
 *Not connected in these three: the lists are real, the spectrum and the signal meter are labelled demo data.*
+
+## New in v0.0.9: a readable map and centre
+
+- **WORLD MAP** uses the whole centre. It opens on the surroundings of your place (*My area*), with *Poland* and
+  *World* one click away. Receivers that would overlap form a group with a number; a click on it comes closer.
+  Colours: amber = receiver, blue = voice server, green = playing now.
+- A click on a marker only shows what it is. The button in the card below connects.
+- **Now playing** card on top: name, frequency, level, and **Connect** / **Disconnect** under each other. *Connect*
+  goes back to what you listened to last. The left column has the same pair for voice servers.
+- **One source at a time**: starting a receiver leaves the voice server, and the other way round.
+- More stations visible in the lists, the playing one in green, and a low spectrum strip that *Enlarge* makes tall.
+- When a receiver does not change its band, the app connects to it again once and says so if that fails.
 
 ## New in v0.0.8: airports, ports, railway
 
@@ -107,7 +123,6 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 - **Find receiver**: the KiwiSDR list plus the OpenWebRX and WebSDR receivers from **receiverbook.de**, with
   a type filter. receiverbook.de gives no bands and no user counts; *Bands* asks that one receiver.
   WebSDR receivers use their own browser protocol: they open in the web browser.
-- **Map**: diamond = KiwiSDR, square = OpenWebRX, hollow diamond = WebSDR.
 - **What do you want to listen to?** Six tiles in WORLD SDR: **Airports**, **Ports**, **Railway**,
   **Radio amateurs**, **PMR446** and **Satellites**, and a **Near:** place (any town with an airport nearby,
   from OurAirports, public domain). Airports, Ports and Railway: see v0.0.8 above. The other tiles list the receivers
@@ -115,8 +130,7 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
   green when the connected receiver's band covers it. While connected, the receiver's row says
   **you are listening**, offers **Switch to <band>**, or says **connected, other band**; the app
   switches a band only when you click.
-- **Now playing** bar: category, band, frequency, mode and level of what you hear, with *Disconnect*.
-  The address, frequency, mode and band controls are under **Advanced**. The receiver panel and the
+- The address, frequency, mode and band controls are under **Advanced**. The receiver panel and the
   analyser are split by a handle you can drag.
 - **Channels and more…**: quick channels that are fixed internationally (marine channel 16, 121.500 MHz,
   PMR446, IARU calling, ISS) and, for airports, the live tower streams of LiveATC (opens LiveATC's page in
@@ -162,10 +176,10 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 
 ## New in v0.0.4
 
-- **Live map** (on by default, Settings → Map → *Live data on the map*): green dots are the voice servers of
-  the list at their operator's city (approximate), with the number of people online now; amber diamonds
-  are the public KiwiSDR receivers. Click a server → **Connect and talk**, a receiver → **Connect and
-  listen**. Demo stations and the illustrative links are gone from the live map; the tower button refreshes
+- **Live map** (on by default, Settings → Map → *Live data on the map*): blue dots are the voice servers of
+  the list at their operator's city (approximate), with the number of people online now; amber dots
+  are the public KiwiSDR receivers. Click a server → **Connect and talk**, a receiver → **Listen
+  here**. Demo stations and the illustrative links are gone from the live map; the refresh button updates
   both lists. Switched off, the map is the old demo without any network use.
 - **More voice servers**: *Złomformatyk.pl Voice HQ* (Warszawa, Polish community, usually quiet) and the
   **Free Software Foundation** (Boston, USA; the *Free Space* room is open for everyone). No open server in
@@ -223,9 +237,9 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 - **Top bar**: logo, WORLD PTT / WORLD SDR / WORLD MAP / AUDIO CONTROL navigation, global
   RX / TX / OFFLINE status, themed title bar.
 - **Channels**: public, private and favourite channels with search; active users with country flags and status.
-- **Global Radio Map**: offline vector world map (Natural Earth). PTT stations (green) and SDR receivers
+- **Global Radio Map**: offline vector world map (Natural Earth). PTT stations (blue) and SDR receivers
   (amber) are told apart in the legend; dashed lines are illustrative demo links. Drag to pan, scroll / `+` `−`
-  / pinch to zoom, arrow keys, click a station for details, *whole world* and *centre on selection* buttons.
+  / pinch to zoom, arrow keys, click a station for details, *My area*, *Poland* and *World* buttons.
 - **Radio Spectrum**: SPECTRUM (trace + waterfall) and WATERFALL views, dB and MHz scales, marked frequency
   with passband per mode (AM, FM, USB, LSB, CW), click to move the marker. Data is synthetic and labelled so.
 - **Radio Control**: physical-looking PTT key. Hold the mouse button or **Space** to talk (demo).
@@ -256,10 +270,10 @@ No telemetry. Accounts only where a network needs one (FRN), and only your own.
 
 ## Install and remove
 
-Download `linux-waves_0.0.8_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
+Download `linux-waves_0.0.9_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
 
 ```bash
-sudo apt install ./linux-waves_0.0.8_all.deb
+sudo apt install ./linux-waves_0.0.9_all.deb
 ```
 
 ```bash
@@ -285,7 +299,7 @@ A saved FRN password stays in the GNOME keyring until you remove it: open **Pass
 ## Build the .deb
 
 ```bash
-packaging/build_deb.sh        # -> dist/linux-waves_0.0.8_all.deb
+packaging/build_deb.sh        # -> dist/linux-waves_0.0.9_all.deb
 ```
 
 ## Keyboard

@@ -39,7 +39,8 @@ class Settings:
     sdr_advanced: bool = False       # v0.0.6: manual receiver controls unfolded
     tune_step_hz: int = 1000         # v0.0.6: tuning dial step
     scan_sensitivity: str = "medium"  # v0.0.6: scan stops at a signal this far above the noise (low/medium/high)
-    sdr_split: int = 0               # v0.0.6: height of the receiver panel the user dragged (0 = natural)
+    sdr_list_height: int = 0         # v0.0.9: height of the receiver panel the user dragged (0 = as tall as fits)
+    sdr_spectrum_big: bool = False   # v0.0.9: WORLD SDR shows a low spectrum strip until it is enlarged
     frn_email: str = ""            # FRN account (the password is kept only in the GNOME keyring)
     frn_callsign: str = ""
     frn_name: str = ""
@@ -67,9 +68,9 @@ class Settings:
         if self.tune_step_hz not in (100, 1000, 5000, 9000, 10000, 12500, 25000, 100000):
             self.tune_step_hz = 1000
         try:
-            self.sdr_split = max(0, min(4000, int(self.sdr_split)))
+            self.sdr_list_height = max(0, min(4000, int(self.sdr_list_height)))
         except (TypeError, ValueError):
-            self.sdr_split = 0
+            self.sdr_list_height = 0
         try:
             lat, lon = float(self.home_lat), float(self.home_lon)          # type: ignore[arg-type]
             ok = -90 <= lat <= 90 and -180 <= lon <= 180

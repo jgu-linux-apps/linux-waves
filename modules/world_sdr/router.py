@@ -39,6 +39,7 @@ class ReceiverRouter(ReceiverBackend):
         self.owrx = owrx
         self._directory = directory or (lambda: None)
         self.active: ReceiverBackend = kiwi
+        self._turn = 0                            # one per open() and close(): tells an overtaken open() to stop
         self.detections = 0                       # status.json checks made to pick the adapter (tests)
 
     # ---------------------------------------------------------------- shared attributes
@@ -94,10 +95,16 @@ class ReceiverRouter(ReceiverBackend):
         return await backend.probe(address)
 
     async def open(self, address: str, frequency_khz: float, mode: str) -> None:
+        self._turn += 1
+        turn = self._turn
         kind = await self.detect(address)
+        if turn != self._turn:               # Disconnect or another receiver was clicked meanwhile: the newest wins
+            return
         target: ReceiverBackend = self.owrx if kind == "openwebrx" else self.kiwi
-        other = self.kiwi if target is self.owrx else self.owrx
-        await other.close()
+        await self.kiwi.close()
+        await self.owrx.close()              # both, here: inside target.open() a Disconnect at this point got lost
+        if turn != self._turn:
+            return
         self.active = target
         if target is self.kiwi and mode not in self.modes:
             mode = "FM"
@@ -116,4 +123,5 @@ class ReceiverRouter(ReceiverBackend):
         await self.active.set_spectrum(enabled)    # type: ignore[attr-defined]
 
     async def close(self) -> None:
+        self._turn += 1
         await self.active.close()
