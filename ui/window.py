@@ -244,7 +244,8 @@ class MainWindow(Adw.ApplicationWindow):
         body.append(center)
 
         self.radio = RadioPanel(pal, AudioSettings(ctx.settings.mic_level, ctx.settings.speaker_level,
-                                                   ctx.settings.noise_gate, ctx.settings.echo_cancel),
+                                                   ctx.settings.noise_gate, ctx.settings.echo_cancel,
+                                                   ctx.settings.receiver_hush),
                                 on_press=self._ptt_press, on_release=ctx.radio.release, on_audio=ctx.set_audio,
                                 on_mic_monitor=ctx.set_mic_monitor, mic_monitor=ctx.settings.mic_monitor,
                                 live_audio=ctx.playback is not None)

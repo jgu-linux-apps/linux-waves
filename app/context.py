@@ -221,6 +221,9 @@ class AppContext:
         s = self.settings
         s.mic_level, s.speaker_level = audio.mic_level, audio.speaker_level
         s.noise_gate, s.echo_cancel = audio.noise_gate, audio.echo_cancel
+        s.receiver_hush = audio.receiver_hush
+        if hasattr(self.playback, "hush"):
+            self.playback.enabled = audio.receiver_hush
         self.bus.publish(Topic.AUDIO_SETTINGS, audio)
 
     def set_theme(self, choice: str) -> None:

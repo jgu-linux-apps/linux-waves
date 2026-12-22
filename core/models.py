@@ -77,6 +77,7 @@ class AudioSettings:
     speaker_level: int = 80
     noise_gate: bool = True
     echo_cancel: bool = True
+    receiver_hush: bool = True
 
 
 @dataclass(frozen=True)

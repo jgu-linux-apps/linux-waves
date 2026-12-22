@@ -50,6 +50,7 @@ class Settings:
     speaker_level: int = 80
     noise_gate: bool = True
     echo_cancel: bool = True
+    receiver_hush: bool = True       # v0.0.9-2: hiss between calls on a web receiver is played quieter
     window_width: int = 1560
     window_height: int = 900
     window_maximized: bool = False

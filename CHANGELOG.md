@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.10 – 2026-12-22
+
+### Added
+- Quieter receiver hiss (AUDIO CONTROL, on by default): on FM channels and the AM airband the even hiss of an
+  empty channel is played at about 5 %, a transmission at full volume. Hiss is told from a station by how evenly
+  it sounds (spread of the loudness over 250 ms) and by a signal level clearly above the noise floor. Only the
+  user's playback changes; nothing is sent to the receiver. The log notes every 20 s what was heard.
+
 ## 0.0.9 – 2026-12-21
 
 ### Changed

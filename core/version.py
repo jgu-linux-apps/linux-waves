@@ -3,4 +3,4 @@
 APP_ID = "com.jgu.LinuxWaves"
 APP_NAME = "Linux Waves"
 APP_SLUG = "linux-waves"
-VERSION = "0.0.9"
+VERSION = "0.0.10"

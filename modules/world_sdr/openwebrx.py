@@ -366,12 +366,14 @@ class OpenWebRXReceiver(ReceiverBackend):
             raise ValueError(_("{mhz:.4f} MHz is outside the band this receiver is on now ({lo:.3f}–{hi:.3f} MHz). "
                                "Choose another band of the receiver: that retunes it for every listener.").format(
                                    mhz=hz / 1e6, lo=st.band_lo_hz / 1e6, hi=st.band_hi_hz / 1e6))
+        self._reset_level()
         self._target = None                    # a choice made by hand replaces one still waiting for its band
         self._set(frequency_khz=frequency_khz, mode=mode)
         if self._ws is not None and self._dsp_started:
             await self._send_dsp()
 
     async def select_band(self, band_id: str, frequency_khz: float = 0.0, mode: str = "") -> None:
+        self._reset_level()
         """Switch the receiver to another band. Only for an explicit user choice: it retunes the receiver for
         every listener. With a frequency: go there instead of the band's start frequency."""
         if self._ws is None or not any(pid == band_id for pid, _n in self.profiles):
@@ -408,6 +410,10 @@ class OpenWebRXReceiver(ReceiverBackend):
             self._set(status=ReceiverStatus.DISCONNECTED, message=_("Disconnected"), rssi_dbm=None, rssi_db=None)
 
     # ---------------------------------------------------------------- internals
+    def _reset_level(self) -> None:
+        if (reset := getattr(self._sink, "reset_level", None)) is not None:
+            reset()                            # another frequency: its noise floor is learnt again
+
     async def _send(self, msg: dict) -> None:
         if self._ws is None:
             return
@@ -498,6 +504,8 @@ class OpenWebRXReceiver(ReceiverBackend):
         elif kind == "smeter":
             level = _num(value)
             now = time.monotonic()
+            if level is not None and level > 0 and (observe := getattr(self._sink, "observe", None)):
+                observe(10 * math.log10(level))      # every level: it decides how loud the audio after it plays
             if level is not None and level > 0 and now - self._last_level_pub >= 0.2:
                 self._last_level_pub = now
                 self._set(rssi_db=10 * math.log10(level))
@@ -526,6 +534,8 @@ class OpenWebRXReceiver(ReceiverBackend):
             return
         band_id = f"{sdr}|{prof}"
         name = next((n for pid, n in self.profiles if pid == band_id), "")
+        if band_id != self.state.band_id:
+            self._reset_level()                  # another band, maybe switched by another listener
         if band_id != self.state.band_id or name != self.state.band_name:
             self._set(band_id=band_id, band_name=name)
 

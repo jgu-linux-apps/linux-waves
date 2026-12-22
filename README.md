@@ -5,6 +5,10 @@
 Linux Waves looks and behaves like a modern radio station: push-to-talk channels, a world map of stations
 and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk) key.
 
+> **Version 0.0.10: quieter hiss between calls.** On ports, railway and the airband the loud hiss of an empty
+> channel is played much quieter, and a station that speaks is played at full volume. Only your own playback
+> changes: nothing is sent to the receiver.
+>
 > **Version 0.0.9: a map and a centre you can read.** The map fills its tab, starts at your place, names cities
 > and gathers receivers into numbered groups. A large *Now playing* card has **Connect** and a red **Disconnect**
 > right under it. A receiver and a voice server never play at the same time any more.
@@ -48,6 +52,18 @@ screenshots are connected to a local test receiver (127.0.0.1).*
 | ![Airports](docs/screenshots/listen-airports-pl.png) | ![Ports](docs/screenshots/listen-ports-pl.png) | ![Railway](docs/screenshots/listen-railway-pl.png) |
 
 *Not connected in these three: the lists are real, the spectrum and the signal meter are labelled demo data.*
+
+## New in v0.0.10: quieter receiver hiss
+
+- **Quieter receiver hiss** (AUDIO CONTROL, on by default): an empty FM channel is loud, even hiss, and the
+  receiver's own audio levelling makes it as loud as speech or louder. Linux Waves turns it down to about 5 %
+  within a third of a second. A transmission makes the loudness rise and fall with every syllable (and usually
+  lifts the signal level), so it is played at full volume, and stays so for a second after the last word.
+- Works on FM channels (ports, railway, PMR, amateur FM) and the AM airband, not on broadcast stations, where
+  music can sound as even as hiss.
+- Nothing is sent to the receiver: other listeners hear no difference. Switch it off to hear everything as before.
+- Tuned on a 3-minute recording of a public railway receiver near Gdańsk. A very busy or unusually uneven channel
+  may be played loud more often than needed.
 
 ## New in v0.0.9: a readable map and centre
 
@@ -270,10 +286,10 @@ No telemetry. Accounts only where a network needs one (FRN), and only your own.
 
 ## Install and remove
 
-Download `linux-waves_0.0.9_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
+Download `linux-waves_0.0.10_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
 
 ```bash
-sudo apt install ./linux-waves_0.0.9_all.deb
+sudo apt install ./linux-waves_0.0.10_all.deb
 ```
 
 ```bash
@@ -299,7 +315,7 @@ A saved FRN password stays in the GNOME keyring until you remove it: open **Pass
 ## Build the .deb
 
 ```bash
-packaging/build_deb.sh        # -> dist/linux-waves_0.0.9_all.deb
+packaging/build_deb.sh        # -> dist/linux-waves_0.0.10_all.deb
 ```
 
 ## Keyboard

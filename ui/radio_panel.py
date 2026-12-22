@@ -74,10 +74,15 @@ class RadioPanel(Gtk.Box):
                                     tip=_("Shows the real microphone level. Read only: nothing is recorded, "
                                           "stored or sent."), notify=False)
         self.monitor.set_sensitive(on_mic_monitor is not None and live_audio)
+        self.hush = self._switch(grid, 5, "audio-volume-low-symbolic", _("Quieter receiver hiss"), audio.receiver_hush,
+                                 tip=_("Between calls on a web receiver the hiss is played much quieter. A station that "
+                                       "speaks is played at full volume. Only your playback changes: nothing is "
+                                       "sent to the receiver."))
         self.monitor.connect("notify::active", self._monitor_toggled)
         ac.append(grid)
         ac.append(Gtk.Label(label=_("Noise Gate and Echo Cancel act on your voice when you talk on a voice "
-                                    "server. System audio settings are never changed."),
+                                    "server. Quieter receiver hiss acts only on what you hear. System audio "
+                                    "settings are never changed."),
                             xalign=0, css_classes=["lw-note"], margin_start=16, margin_end=16, margin_bottom=12,
                             wrap=True))
         self.append(ac)
@@ -124,6 +129,7 @@ class RadioPanel(Gtk.Box):
         a.speaker_level = int(self.spk_scale.get_value())
         a.noise_gate = self.noise.get_active()
         a.echo_cancel = self.echo.get_active()
+        a.receiver_hush = self.hush.get_active()
         self.mic_pct.set_label(f"{a.mic_level}%")
         self.spk_pct.set_label(f"{a.speaker_level}%")
         self._on_audio(a)

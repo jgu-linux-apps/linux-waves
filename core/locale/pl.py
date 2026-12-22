@@ -401,10 +401,15 @@ CATALOG: dict[str, str] = {
     "TX • TALKING": "TX • MÓWISZ",
     "Talk gain on voice servers (the system microphone level is not changed)":
         "Wzmocnienie głosu na serwerach rozmów (poziom mikrofonu w systemie się nie zmienia)",
-    "Noise Gate and Echo Cancel act on your voice when you talk on a voice server. System audio settings are never "
-    "changed.":
-        "Bramka szumów i usuwanie echa działają na Twój głos podczas rozmowy na serwerze. Ustawienia dźwięku "
-        "systemu nigdy nie są zmieniane.",
+    "Noise Gate and Echo Cancel act on your voice when you talk on a voice server. Quieter receiver hiss acts only "
+    "on what you hear. System audio settings are never changed.":
+        "Bramka szumów i usuwanie echa działają na Twój głos podczas rozmowy na serwerze. Ciszej szum odbiornika "
+        "działa tylko na to, co słyszysz. Ustawienia dźwięku systemu nigdy nie są zmieniane.",
+    "Quieter receiver hiss": "Ciszej szum odbiornika",
+    "Between calls on a web receiver the hiss is played much quieter. A station that speaks is played at full volume. "
+    "Only your playback changes: nothing is sent to the receiver.":
+        "Między rozmowami szum z odbiornika internetowego gra dużo ciszej. Stacja, która mówi, gra pełną głośnością. "
+        "Zmienia się tylko to, co Ty słyszysz: nic nie jest wysyłane do odbiornika.",
     "{label}: applied to your voice on voice servers": "{label}: działa na Twój głos na serwerach rozmów",
     # v0.0.4 – live map, more servers
     "Map": "Mapa",

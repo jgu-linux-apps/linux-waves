@@ -366,6 +366,8 @@ class KiwiSDRReceiver(ReceiverBackend):
             raise ValueError(_("Frequency outside the receiver range ({lo:.0f}–{hi:.0f} kHz)").format(
                 lo=lo / 1000, hi=hi / 1000))
         self._set(frequency_khz=frequency_khz, mode=mode)
+        if (reset := getattr(self._sink, "reset_level", None)) is not None:
+            reset()
         if self._ws is not None and self.state.sample_rate:
             await self._send_tune()
         await self._wf_centre()
@@ -517,6 +519,8 @@ class KiwiSDRReceiver(ReceiverBackend):
         self.packets += 1
         if self.state.status is not ReceiverStatus.CONNECTED:
             self._set(status=ReceiverStatus.CONNECTED, message=_("Receiving"), rssi_dbm=rssi)
+        if (observe := getattr(self._sink, "observe", None)) is not None:
+            observe(rssi)
         if self._sink_started and pcm:
             try:
                 self._sink.write(pcm if len(pcm) % 2 == 0 else pcm[:-1])

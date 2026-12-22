@@ -76,7 +76,12 @@ def build_context(paths: AppPaths) -> AppContext:
     mic_factory = None
     try:
         from modules.audio.gst import GstMicCapture, GstMicMonitor, GstPlayback
-        ctx.playback = GstPlayback(on_level=lambda v: ctx.audio_level("playback", v))
+        from modules.audio.hush import HushSink
+        def hush_applies() -> bool:            # FM channels and the AM airband: music elsewhere can sound as even as hiss
+            st = ctx.receiver_state
+            return st.mode == "FM" or (st.mode in ("AM", "AMN") and 108_000 <= st.frequency_khz <= 137_000)
+        ctx.playback = HushSink(GstPlayback(on_level=lambda v: ctx.audio_level("playback", v)),
+                                enabled=ctx.settings.receiver_hush, applies=hush_applies)
         ctx.mic = GstMicMonitor(on_level=lambda v: ctx.audio_level("mic", v))
         ctx.voice_playback = GstPlayback(on_level=lambda v: ctx.audio_level("playback", v), echo_probe=ECHO_PROBE)
 
