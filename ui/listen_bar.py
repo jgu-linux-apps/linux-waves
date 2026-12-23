@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 import gi
@@ -17,6 +18,8 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from core.i18n import _  # noqa: E402
 from core.models import PttLink, PttState, PublicReceiver, ReceiverState, ReceiverStatus, VoiceServer  # noqa: E402
+from modules.world_sdr import shortwave  # noqa: E402
+from modules.world_sdr.usb import is_usb  # noqa: E402
 from modules.world_sdr.listen import CATEGORIES, Category, distance_km, fits, matching_bands, search_places  # noqa: E402
 
 from .now_card import NowCard  # noqa: E402
@@ -37,6 +40,17 @@ def _esc(text: str) -> str:
 
 def _km(km: float) -> str:
     return _("{km} km").format(km=f"{km:,.0f}".replace(",", " "))
+
+
+def _friendly(ctx: "AppContext", what: object) -> str:
+    """The receiver's name or town instead of its web address, when one of them is known."""
+    from modules.world_sdr import world
+    text = str(what)
+    if is_usb(text):
+        return _("My antenna")
+    rows = ctx.directory.receivers if ctx.directory is not None else ()
+    name = next((r.info.name for r in rows if r.address == text and r.info.name), "")
+    return name or world.place_of(text) or text.split("://")[-1].strip("/")
 
 
 class ListenBar(Gtk.Box):
@@ -132,6 +146,20 @@ class ListenBar(Gtk.Box):
         from .listen_dialog import home_of
         return home_of(self.ctx)
 
+    def antenna(self) -> PublicReceiver | None:
+        """The user's own USB receiver, where the chosen place is within its reach."""
+        return self.ctx.antenna(self.home()[0])
+
+    def usb_changed(self) -> None:
+        """Plugged in or out, or its settings changed: an earlier failure says nothing any more."""
+        self.forget_antenna_trouble()
+        self.refresh(force=True)
+
+    def forget_antenna_trouble(self) -> None:
+        for known in (self.failed_at, self.seats):
+            for key in [k for k in known if is_usb(k)]:
+                del known[key]
+
     def _update_place(self) -> None:
         self.place_btn.refresh()
 
@@ -139,14 +167,17 @@ class ListenBar(Gtk.Box):
         found = search_places(text, 1) if text.strip() else []
         if not found:
             return False
+        self.move_to(found[0].name, found[0].lat, found[0].lon)
+        return True
+
+    def move_to(self, name: str, lat: float, lon: float) -> None:
         s = self.ctx.settings
-        s.home_place, s.home_lat, s.home_lon = found[0].name, found[0].lat, found[0].lon
+        s.home_place, s.home_lat, s.home_lon = name, lat, lon
         self.ctx.save_settings()
         self._update_place()
         self.refresh(force=True)
         if self.on_place is not None:
             self.on_place()
-        return True
 
     # ---------------------------------------------------------------- category and list
     def _tile_toggled(self, b: Gtk.ToggleButton, cat: Category) -> None:
@@ -168,7 +199,10 @@ class ListenBar(Gtk.Box):
 
             def failed(exc: BaseException) -> None:
                 self._loading = False
-                self.results_title.set_label(_("The list is not available: {error}").format(error=str(exc)[:80]))
+                if self.antenna() is None:                # it needs no list and no internet
+                    self.results_title.set_label(_("The list is not available: {error}").format(error=str(exc)[:80]))
+            if self.antenna() is not None:
+                self.refresh(force=True)
             if not self.ctx.load_directory(done, failed):
                 failed(RuntimeError(_("Network access is not available")))
             return
@@ -194,8 +228,12 @@ class ListenBar(Gtk.Box):
         """Nearest receivers that could hear the category: OpenWebRX always (bands unknown until asked), a
         KiwiSDR only when the category has short-wave ranges."""
         d, cat = self.ctx.directory, self.cat
-        if d is None or cat is None:
+        if cat is None:
             return []
+        own = self.antenna()
+        mine = [(0.0, own)] if own is not None and matching_bands(own.info, cat) else []
+        if d is None:
+            return mine
         hf = any(lo < 30e6 for lo, _hi in cat.ranges)
         home, _place = self.home()
         out = []
@@ -217,7 +255,7 @@ class ListenBar(Gtk.Box):
             elif matching_bands(info, cat):
                 ranked.append((0, km, r))
         ranked.sort(key=lambda x: (x[0], x[1]))
-        return [(km, r) for _rank, km, r in ranked[:NEAREST]]
+        return mine + [(km, r) for _rank, km, r in ranked[:NEAREST]]
 
     def refresh(self, force: bool = False) -> None:
         if self.cat is None:
@@ -241,7 +279,7 @@ class ListenBar(Gtk.Box):
             self.check_all.set_visible(False)
             self.results_title.set_label(stations.title(self.ctx.settings.home_place or place or _("you")))
             self.results_title.set_tooltip_text(stations.source_note())
-            if self.ctx.directory is not None:
+            if self.ctx.directory is not None or self.antenna() is not None:
                 stations.fill(self.results)
             return
         items = self.candidates()
@@ -249,7 +287,7 @@ class ListenBar(Gtk.Box):
         self.check_all.set_visible(len(unknown) > 1)
         self.check_all.set_label(_("Check all {n}").format(n=len(unknown)))
         self.check_all.set_tooltip_text(_("Asks each of these {n} receivers once for its bands").format(n=len(unknown)))
-        if self.ctx.directory is None:
+        if self.ctx.directory is None and not items:
             return
         if not items:
             self.results.append(Adw.ActionRow(title=_("No receiver for this near you"),
@@ -270,14 +308,16 @@ class ListenBar(Gtk.Box):
             return st.info
         if r.address in self._checked:
             return self._checked[r.address][0]
-        return r.info if r.info.kind == "kiwisdr" else None
+        return r.info if r.info.kind in ("kiwisdr", "usb") else None
 
     def _row(self, km: float, r: PublicReceiver) -> Gtk.Widget:
         info = self._info(r)
         error = self._checked.get(r.address, (None, ""))[1]
         parts = [_km(km)] if km != math.inf else []
         fit = matching_bands(info, self.cat) if info is not None else []
-        if info is not None:
+        if r.info.kind == "usb":
+            parts = [_("your USB receiver: no internet, no queue")]
+        elif info is not None:
             parts.append(_("fits: {bands}").format(bands=", ".join(b.name for b in fit)) if fit
                          else _("no band for this"))
         elif error:
@@ -370,7 +410,7 @@ class ListenBar(Gtk.Box):
         elif self._last is not None:
             kind, what = self._last
             self._show_now(live=False, busy=False, caption=_("Nothing is playing. Last time:"),
-                           title=what.title if kind == "voice" else str(what))
+                           title=what.title if kind == "voice" else _friendly(self.ctx, what))
         else:
             self._show_now(live=False, busy=False, caption=_("Nothing is playing"),
                            title=_("Pick who to talk to") if self._talk_page else _("Pick what to listen to"),
@@ -471,12 +511,17 @@ class ListenBar(Gtk.Box):
                 abs(hz - st.frequency_khz * 1000) > 1000 for hz in self._stations().frequencies()):
             self.now.set_hearing("", "")
         if live:
-            station = next((n for lst in self.lists.values() if (n := lst.name_at(st))), "")
+            cat_id, station = next(((c, n) for c, lst in self.lists.items() if (n := lst.name_at(st))), ("", ""))
             name = station or st.band_name or st.info.name or st.address
             lo, hi = ((st.band_lo_hz, st.band_hi_hz) if st.band_hi_hz > st.band_lo_hz
                       else (st.info.min_hz, st.info.max_hz))
-            cats = [_(c.title) for c in CATEGORIES if fits(lo, hi, c)]
-            if cats:
+            cats = [_(c.title) for c in CATEGORIES if (c.id == cat_id if cat_id else fits(lo, hi, c))]
+            from .world_dialog import for_place
+            radio = (shortwave.at(st.frequency_khz, datetime.now(timezone.utc), for_place(self.home()[0]))
+                     if not station and st.info.kind == "kiwisdr" and st.mode in ("AM", "AMN") else None)
+            if radio is not None:                     # by the schedule: the app does not recognise voices
+                name = f"{_('World radio')} · {_(radio.name)}"
+            elif cats:
                 name = f"{' / '.join(cats)} · {name}"
             level = (f" · {st.rssi_db:.0f} dB" if st.rssi_db is not None else
                      f" · {st.rssi_dbm:.0f} dBm" if st.rssi_dbm is not None else "")

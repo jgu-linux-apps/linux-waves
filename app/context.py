@@ -17,6 +17,7 @@ from core.models import (CATEGORY_BY_ID, DEFAULT_USER_CATEGORY, SpectrumSource, 
                          Station, VoiceServer)
 from core.userdata import SavedReceiver, SavedServer, UserData, UserDataStore
 from core.radio import RadioController
+from modules.world_sdr import rtlsdr, usb
 from modules.world_ptt import demo_data
 from modules.world_ptt.channels import ChannelService
 
@@ -44,6 +45,9 @@ class AppContext:
     mic: Any = None                                # GstMicMonitor (AudioBackend) or None
     receiver_state: ReceiverState = field(default_factory=ReceiverState)
     directory_service: Any = None                  # DirectoryService (public KiwiSDR list, on request)
+    usb_scan: Callable[[], tuple] | None = None    # the user's own USB receivers plugged in now; None: do not look
+    usb_devices: tuple = ()                        # what it said last (rtlsdr.UsbDevice)
+    usb_problem: str = ""                          # why a plugged-in one cannot be used (rtlsdr.LIBRARY) or ""
     directory: Any = None                          # last loaded core.models.Directory
     _sdr_future: Any = None
     voice_playback: Any = None                     # GstPlayback for Mumble voice (48 kHz)
@@ -332,6 +336,44 @@ class AppContext:
     def forget_receiver(self, address: str) -> None:
         if self.userdata.remove_receiver(address):
             self.save_userdata()
+
+    # ---------------------------------------------------------------- the user's own USB receiver
+    def look_for_usb(self) -> None:
+        """Has a USB receiver been plugged in or out? Reads a few small files; opens nothing."""
+        if self.usb_scan is None:
+            return
+        found = self.usb_scan()
+        problem = rtlsdr.LIBRARY if found and not rtlsdr.available() else ""
+        if (found, problem) != (self.usb_devices, self.usb_problem):
+            log.info("USB receivers: %s %s", ", ".join(d.title for d in found) or "none", problem)
+            self.usb_devices, self.usb_problem = found, problem
+            self.bus.publish(Topic.USB_DEVICES, found)
+
+    def usb_options(self) -> usb.UsbOptions:
+        s = self.settings
+        return usb.UsbOptions(None if s.usb_gain < 0 else s.usb_gain, s.usb_ppm, s.antenna_place, s.antenna_lat, s.antenna_lon)
+
+    @property
+    def usb_ready(self) -> bool:
+        return bool(self.usb_devices) and not self.usb_problem
+
+    def antenna(self, home: tuple[float, float] | None):
+        """The user's own antenna as a receiver (PublicReceiver), when it can hear the surroundings of ``home``."""
+        if not (self.usb_ready and self.settings.usb_use):
+            return None
+        return usb.antenna_receiver(min(self.settings.usb_device, len(self.usb_devices) - 1), self.usb_options(), home)
+
+    def set_antenna_place(self, name: str, lat: float, lon: float) -> None:
+        s = self.settings
+        s.antenna_place, s.antenna_lat, s.antenna_lon = name, lat, lon
+        self.usb_changed()
+
+    def usb_changed(self) -> None:
+        """A setting of the USB receiver changed: keep it, use it at once, and let the pages show it."""
+        self.save_settings()
+        if self.runner is not None and hasattr(self.receiver, "apply_usb_options"):
+            self.runner.submit(self.receiver.apply_usb_options(), on_error=lambda e: log.warning("USB receiver: %s", e))
+        self.bus.publish(Topic.USB_DEVICES, self.usb_devices)
 
     # ---------------------------------------------------------------- public receiver list
     def load_directory(self, on_done, on_error, force: bool = False) -> bool:

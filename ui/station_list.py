@@ -19,7 +19,7 @@ from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from core.i18n import N_, _  # noqa: E402
 from core.models import ReceiverBand, ReceiverState, ReceiverStatus, SpectrumFrame  # noqa: E402
-from modules.world_sdr import airfields, ports, railways  # noqa: E402
+from modules.world_sdr import airfields, ports, railways, world  # noqa: E402
 from modules.world_sdr.airfields import CONTINUOUS, AirChannel, Airfield, Follower, band_for, receivers_for  # noqa: E402
 from modules.world_sdr.checked import HEARS, WHERE  # noqa: E402
 from modules.world_sdr.listen import distance_km  # noqa: E402
@@ -32,6 +32,8 @@ log = logging.getLogger(__name__)
 ROLES = {"TWR": N_("Tower"), "APP": N_("Approach"), "GND": N_("Ground"), "DEL": N_("Delivery"), "ATIS": N_("ATIS (recorded weather)"),
          "INFO": N_("Information"), "RDO": N_("Airfield radio")}
 MAX_ASKED = 5
+FAR_ASKED = 5            # receivers known for a service that are asked for a free place, the nearest first
+LONG = 30                # a place with more channels gets their rows only when it is opened
 
 
 def _esc(text: str) -> str:
@@ -51,6 +53,12 @@ class Service:
     source: Callable[[], str]
     follow_tip: str
     hint: str                  # its name in checked.HEARS
+    own_km: float              # how far the user's own antenna is expected to hear it
+    also: tuple[tuple[float, float], ...] = ()     # the same service elsewhere in the world
+
+    @property
+    def ranges(self) -> tuple[tuple[float, float], ...]:
+        return ((self.lo, self.hi), *self.also)
 
 
 AIR = Service("AM", airfields.RECEIVER_KM, 118e6, 137e6, airfields.airfields_near, airfields.is_voice,
@@ -58,17 +66,20 @@ AIR = Service("AM", airfields.RECEIVER_KM, 118e6, 137e6, airfields.airfields_nea
               lambda: _("Frequencies: OurAirports, {date}. Volunteers keep the list, so some may be out of date.").format(
                   date=airfields.data_date()),
               N_("When your frequency is quiet, hops to another airfield frequency of this band where somebody is "
-                 "talking. ATIS is skipped."), "air")
+                 "talking. ATIS is skipped."), "air", 80.0)
 SEA = Service("FM", ports.RECEIVER_KM, 156e6, 162.05e6, ports.ports_near, ports.is_voice,
               N_("Ports near {place}"),
               lambda: _("Channels: port regulations of the maritime offices in Gdynia (2024) and Szczecin (2023). "
-                        "Some ports share a channel, so a voice can come from another port or a ship."),
-              N_("When your channel is quiet, hops to another port channel of this band where somebody is talking."), "sea")
+                        "Some ports share a channel, so a voice can come from another port or a ship. Elsewhere: the marine "
+                        "channels that are the same all over the world."),
+              N_("When your channel is quiet, hops to another port channel of this band where somebody is talking."), "sea", 50.0)
 RAIL = Service("FM", railways.RECEIVER_KM, 150e6, 154e6, railways.lines_near, railways.is_voice,
                N_("Railway near {place}"),
                lambda: _("Channels R1–R7 are the same in all of Poland. Which line uses which comes from a hobbyist list "
-                         "of 2011 and may be out of date. Lines with digital GSM-R cannot be heard."),
-               N_("When your channel is quiet, hops to another train channel of this band where somebody is talking."), "rail")
+                         "of 2011 and may be out of date. Lines with digital GSM-R cannot be heard. In the USA and Canada all "
+                         "railways share the channels 160.215–161.565 MHz."),
+               N_("When your channel is quiet, hops to another train channel of this band where somebody is talking."), "rail", 40.0,
+               ((160.2e6, 161.6e6),))
 SWITCH_MS = 6000           # a band switch takes a receiver about a second or two
 MAX_PLACES = 5          # places the large Listen button tries before it gives up
 FAILED_S = 300.0        # a receiver that was full or silent is asked last for this long
@@ -85,6 +96,7 @@ class Offer:
     waiting_for: tuple = ()                 # full ones near the user: one of them may get a free place
     far: object = None                      # a free one elsewhere, when there is none around the user
     far_km: float = 0.0
+    others: tuple = ()                      # all the free ones elsewhere, the nearest first
 
 
 class StationList:
@@ -125,7 +137,21 @@ class StationList:
         """The places near the user, and those around the far receiver they listen to."""
         return self.fields() + self._visit
 
-    def _receivers(self, field: Airfield):
+    def own(self, field: Airfield | None = None):
+        """The user's own antenna, when it can hear the place (None: any of the places near the user)."""
+        home, _place = self.bar.home()
+        r = self.ctx.antenna(home)
+        if r is None:
+            return None
+        fields = [f for _km, f in self.fields() if f.channels and not f.note] if field is None else [field]
+        return r if any(f.distance_km(r.info.lat, r.info.lon) <= self.service.own_km for f in fields) else None
+
+    def _receivers(self, field: Airfield) -> list:
+        """The user's own antenna first, then receivers on the internet."""
+        own = self.own(field)
+        return [*([own] if own is not None else ()), *self._online(field)]
+
+    def _online(self, field: Airfield) -> list:
         d = self.ctx.directory
         if d is not self._directory:
             self._directory, self._rx = d, {}
@@ -137,7 +163,16 @@ class StationList:
         return self._rx.get(key, [])
 
     def _hinted(self, r) -> bool:
-        return self.service.hint in HEARS.get(r.address, ())
+        return self.service.hint in HEARS.get(r.address, ()) or world.hears(r.address, self.service.hint)
+
+    def hinted(self, limit: int = FAR_ASKED) -> list:
+        """The nearest receivers that are known for this service, wherever they are."""
+        d, (home, _place) = self.ctx.directory, self.bar.home()
+        if d is None or home is None:
+            return []
+        rows = [(distance_km(*home, r.info.lat, r.info.lon), i, r) for i, r in enumerate(d.receivers)
+                if r.info.lat is not None and r.info.lon is not None and self._hinted(r)]
+        return [r for _km, _i, r in sorted(rows, key=lambda x: x[:2])[:limit]]
 
     def _in_turn(self, field: Airfield) -> list:
         """The receivers to try for a click: those that were full or silent a moment ago go last."""
@@ -152,7 +187,8 @@ class StationList:
         if st.status is ReceiverStatus.CONNECTED and st.address == key:
             return FREE                                     # the user's own place
         state, at = self.bar.seats.get(key, ("", -math.inf))
-        return state if time.monotonic() - at < SEAT_S else ""
+        # nobody can take the user's own antenna; it only may have failed a moment ago
+        return state if time.monotonic() - at < SEAT_S else FREE if r.info.kind == "usb" else ""
 
     def _may_hear(self, field: Airfield) -> list:
         """Receivers of the place that have a band for it, or were not asked about their bands yet."""
@@ -176,7 +212,7 @@ class StationList:
 
     def offer(self) -> Offer:
         d, (home, _place) = self.ctx.directory, self.bar.home()
-        if d is None or home is None:
+        if home is None or d is None and self.own() is None:
             return Offer()
         near: dict[str, object] = {}
         for _km, f in self.fields():
@@ -188,10 +224,10 @@ class StationList:
         full = tuple(r for r in rows if self.seat(r) == FULL)
         if state in ("", FREE):
             return Offer(state, about)
-        far = sorted(((distance_km(*home, r.info.lat, r.info.lon), r) for r in d.receivers
+        far = sorted(((distance_km(*home, r.info.lat, r.info.lon), r) for r in (d.receivers if d is not None else ())
                       if self._hinted(r) and r.address not in near and self.seat(r) == FREE
                       and self._far_place(r) is not None), key=lambda x: x[0])
-        return Offer(state, about, full, *((far[0][1], far[0][0]) if far else (None, 0.0)))
+        return Offer(state, about, full, *((far[0][1], far[0][0]) if far else (None, 0.0)), tuple(r for _km, r in far))
 
     def _far_place(self, r) -> tuple[Airfield, AirChannel] | None:
         """What to play on a receiver somewhere else: the first place around it that it has a band for."""
@@ -216,10 +252,21 @@ class StationList:
     @staticmethod
     def where(r, start: bool = False) -> str:
         """'in Krosno', or with ``start`` 'from Krosno'. '' or '(Toruń)' for receivers without prepared words."""
+        if r.info.kind == "usb":
+            return r.info.name
         if r.address in WHERE:
             return _(WHERE[r.address][start])
         town = railways.town_near(r.info.lat, r.info.lon) if r.info.lat is not None and r.info.lon is not None else ""
+        town = town or world.place_of(r.address)
         return f"({town})" if town and not start else ""
+
+    @classmethod
+    def listen_label(cls, r) -> str:
+        """'Listen from Krosno' or 'Listen: Hamburg, DE'; the place is on the button, so nobody takes it for theirs."""
+        if start := cls.where(r, start=True):
+            return _("Listen {from_where}").format(from_where=start)
+        place = cls.where(r).strip("()")
+        return _("Listen: {place}").format(place=place) if place else _("Listen")
 
     def heard_from(self, field: Airfield) -> tuple[float, str] | None:
         """(km from the user, town) of the receiver a click would use, when it stands far enough to matter: a
@@ -334,10 +381,18 @@ class StationList:
             row.add_suffix(Gtk.Label(label=_("no receiver nearby"), css_classes=["lw-label-dim"],
                                      valign=Gtk.Align.CENTER,
                                      tooltip_text=self.no_receiver(field)))
-        for c in field.channels:
-            note = f"{c.mhz:.3f} MHz" + (f" • {c.name}" if c.name and c.role in ROLES else "")
-            row.add_row(self._channel_row(field.ident, c.hz, self._what(c), note,
-                                          lambda _b, ch=c: self.listen(field, ch), state[c] is not False))
+        def fill(*_a: object) -> None:
+            if getattr(row, "filled", False):
+                return
+            row.filled = True
+            for c in field.channels:
+                note = f"{c.mhz:.3f} MHz" + (f" • {c.name}" if c.name and c.role in ROLES else "")
+                row.add_row(self._channel_row(field.ident, c.hz, self._what(c), note,
+                                              lambda _b, ch=c: self.listen(field, ch), state[c] is not False))
+        if len(field.channels) <= LONG or row.get_expanded():
+            fill()
+        else:
+            row.connect("notify::expanded", fill)
         return row
 
     def _channel_row(self, key: str, hz: float, title: str, note: str, action, possible: bool = True) -> Gtk.Widget:
@@ -385,14 +440,17 @@ class StationList:
         elif not self._play_next(set()):
             self._none_found()
 
-    def _play_next(self, tried: set[str]) -> bool:
+    def _play_next(self, tried: set[str], free_only: bool = False) -> bool:
         choice = [(f, c) for _km, f in self.fields()
                   if not f.note and f.ident not in tried and (c := self.best(f)) is not None]
         if not choice or len(tried) >= MAX_PLACES:
             return False
         sure = [(f, c) for f, c in choice if self.reachable(f, c.hz)]
         free = [(f, c) for f, c in sure if self.place_state(f) == FREE]
-        field, channel = (free or sure or choice)[0]
+        own = [(f, c) for f, c in free if (r := self.own(f)) is not None and self.seat(r) == FREE]
+        if free_only and not free:
+            return False
+        field, channel = (own or free or sure or choice)[0]
         self.listen(field, channel, hold=False, tried=tried | {field.ident})
         return True
 
@@ -419,14 +477,17 @@ class StationList:
         self.bar.cancel_search()                     # the newest click wins, also over the other tile
         self._tried = tried                          # set: when nobody has this one, go on to the next place
         self._chosen = (field, channel)
-        self._hold, self._hop_at = hold and field.ident != "all", 0.0     # "all channels" is there to be followed
+        everything = field.ident == "all" or field.ident.startswith(world.HERE)
+        self._hold, self._hop_at = hold and not everything, 0.0           # "all channels" is there to be followed
         self.follower.reset()
         st = self.ctx.receiver_state
         self._retried = False
-        if st.status is ReceiverStatus.CONNECTED and self._near(st, field) and self._band_here(channel.hz):
+        queue = self._in_turn(field) if queue is None else queue
+        own_first = bool(queue) and queue[0].info.kind == "usb" and st.address != queue[0].address
+        if st.status is ReceiverStatus.CONNECTED and not own_first and self._near(st, field) and self._band_here(channel.hz):
             self._go(channel.hz)
             return
-        self._search(self._job, field, channel, self._in_turn(field) if queue is None else queue)
+        self._search(self._job, field, channel, queue)
 
     def _search(self, job: int, field: Airfield, channel: AirChannel, queue: list, failed: bool = False) -> None:
         """Ask the receivers in the queue until one has the band. ``failed``: one that has it was full or silent."""
@@ -459,7 +520,9 @@ class StationList:
                 self.ctx.runner.submit(probe_status(r.address), on_done=answered, on_error=answered)
                 return
         if failed:
-            self.bar.show_failed(self.ctx.receiver_state)
+            # the large button promised something to hear: go on, but only to a place that said it is free
+            if self._tried is None or not self._play_next(self._tried, free_only=True):
+                self.bar.show_failed(self.ctx.receiver_state)
             return
         if self._tried is not None and self._play_next(self._tried):
             return
@@ -488,8 +551,8 @@ class StationList:
         """On the connected receiver: tune, or switch its band first."""
         st = self.ctx.receiver_state
         khz = hz / 1000
-        if st.band_lo_hz <= hz <= st.band_hi_hz:
-            self.bar.panel.set_tuning(khz, self.service.mode, send=True)
+        if st.band_lo_hz <= hz <= st.band_hi_hz or st.info is not None and st.info.kind == "usb":
+            self.bar.panel.set_tuning(khz, self.service.mode, send=True)     # the user's own tuner moves without asking
             return
         band = self._band_here(hz)
         log.info("%s: to %.4f MHz, band %s, %s listening", st.address, hz / 1e6, band.name if band else None, st.info.users)
@@ -566,7 +629,8 @@ class StationList:
             return
         if st.status in (ReceiverStatus.ERROR, ReceiverStatus.BUSY, ReceiverStatus.DISCONNECTED):
             self.pending, rest = None, self._rest
-            if st.status is not ReceiverStatus.DISCONNECTED and rest is not None and rest[3]:
+            own = st.info is not None and st.info.kind == "usb"      # say what is wrong with it, do not play something else
+            if st.status is not ReceiverStatus.DISCONNECTED and rest is not None and rest[3] and not own:
                 log.info("%s: %s, trying the next receiver", st.address, st.status.value)
                 GLib.idle_add(lambda: self._search(*rest, failed=True) and False)     # after everybody saw this state
         elif st.status is ReceiverStatus.CONNECTED and st.info is not None and any(b.id for b in st.info.bands):
@@ -601,7 +665,7 @@ class StationList:
         if st.status is not ReceiverStatus.CONNECTED:
             return []
         return [(hz, name) for hz, name, _mode in st.bookmarks
-                if self.service.lo <= hz < self.service.hi and st.band_lo_hz <= hz <= st.band_hi_hz]
+                if any(lo <= hz < hi for lo, hi in self.service.ranges) and st.band_lo_hz <= hz <= st.band_hi_hz]
 
     def frequencies(self) -> list[float]:
         """Voice frequencies inside the band the connected receiver is on."""

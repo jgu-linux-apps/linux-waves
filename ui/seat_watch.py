@@ -1,7 +1,7 @@
 """Asks the few receivers behind the cards of the start page whether they have a free place (v0.0.12).
 
 Each is asked with one short visit, a few at a time, when the page is opened and again every few minutes while it can
-be seen. After "Play when a place is free" the full ones are asked once a minute, until one is free or the user does
+be seen. After "Wait for a place" the full ones are asked once a minute, until one is free or the user does
 something else."""
 from __future__ import annotations
 
@@ -44,17 +44,17 @@ class SeatWatch:
 
     # ---------------------------------------------------------------- whom to ask
     def receivers(self) -> list:
-        """Those checked by hand that are on the list, then the nearest others."""
+        """The nearest ones known for a service, then the nearest others."""
         d = self.ctx.directory
         if d is None:
             return []
         lists = self.listen.lists.values()
-        out = {r.address: r for r in d.receivers if any(s._hinted(r) for s in lists)}
+        out = {r.address: r for s in lists for r in s.hinted()}
         others: dict[str, object] = {}
         for s in lists:
             for _km, f in s.fields():
                 if f.channels and not f.note:
-                    others.update((r.address, r) for r in s._receivers(f) if r.address not in out)
+                    others.update((r.address, r) for r in s._online(f) if r.address not in out)
         return [*out.values(), *list(others.values())[:NEAR_UNKNOWN]]
 
     def look(self) -> None:
@@ -75,7 +75,7 @@ class SeatWatch:
         self._next()
 
     def _next(self) -> None:
-        wanted = tuple((s.service.lo, s.service.hi) for s in self.listen.lists.values())
+        wanted = tuple(x for s in self.listen.lists.values() for x in s.service.ranges)
         while self._queue and len(self._asking) < AT_ONCE:
             r = self._queue.pop(0)
             self._asking.add(r.address)

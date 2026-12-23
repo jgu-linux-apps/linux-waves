@@ -28,14 +28,18 @@ WHERE: dict[str, tuple[str, str]] = {
 }
 
 
-def _rx(address: str, name: str, location: str, lat: float, lon: float) -> PublicReceiver:
-    return PublicReceiver(address, ReceiverInfo(name=name, location=location, kind="openwebrx", lat=lat, lon=lon))
+def _rx(address: str, name: str, location: str, lat: float, lon: float, kind: str = "openwebrx") -> PublicReceiver:
+    return PublicReceiver(address, ReceiverInfo(name=name, location=location, kind=kind, lat=lat, lon=lon))
 
 
-# public entries of the rx-tx.info receiver table that kiwisdr.com and receiverbook.de lack; each one gave sound
+# public entries of the rx-tx.info receiver table that kiwisdr.com and receiverbook.de lack; each one gave sound,
+# except the two in Ukraine: WebSDR works only in a web browser. They were the only public ones there on that day, both for
+# the amateur bands only
 EXTRA: tuple[PublicReceiver, ...] = (
     _rx("http://192.162.173.26:8073/", "pogoda-podkarpackie.pl", "Krosno, Poland", 49.662, 21.695),
     _rx("http://pmrgorlice.websdr.com.pl/", "PMR & CB Radio", "Gorlice, Poland", 49.664, 21.170),
     _rx("http://pendrol.zapto.org/", "pendrol - CB Sirio GainMaster", "Bogdaniec, Poland", 52.724, 15.056),
+    _rx("http://91.201.190.4:8901/", "FAIRS WebSDR Lviv, 6 m", "Lviv, Ukraine", 49.854, 24.042, "websdr"),
+    _rx("http://194.44.134.212:8901/", "FAIRS WebSDR, 80 m and 160 m", "Rozvadiv, Ukraine", 49.521, 23.958, "websdr"),
 )
 EXTRA_SOURCE = "rx-tx.info"

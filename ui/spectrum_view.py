@@ -8,12 +8,13 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable
+from dataclasses import replace
 
 import cairo
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, Gtk  # noqa: E402
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 from core.i18n import N_, _  # noqa: E402
 from core.models import SpectrumFrame, SpectrumSource  # noqa: E402
@@ -23,6 +24,10 @@ from .palette import Palette, colormap  # noqa: E402
 
 DB_TOP, DB_BOTTOM = -22.0, -96.0
 WF_ROWS = 220
+SNAP_PX = 10                  # a click this near to a signal means the signal: a channel is only a few pixels wide
+SIGNAL_DB = 8.0               # this much above the noise counts as a signal
+STEADY_FRAMES = 20            # a signal that never stops for so many frames is no conversation
+HINT_S = 8
 MODES = ("AM", "FM", "USB", "LSB", "CW")
 PASSBAND_HZ = {"AM": 6000, "FM": 9000, "USB": 2700, "LSB": 2700, "CW": 500}
 
@@ -42,6 +47,22 @@ def db_ticks(top: float, bottom: float) -> list[int]:
     return [d for d in range(first, int(bottom) - 1, -step) if bottom <= d <= top]
 
 
+def signal_at(frames, hz: float, width_hz: float = 8000.0) -> str:
+    """What the newest frame shows at a frequency: "noise", "signal", or "steady" when it was there in
+    practically every frame seen (a carrier or interference of the receiver itself, not someone talking).
+    Below 30 MHz, on FM radio and in the air band broadcasts and weather loops never stop either: no "steady"."""
+    def heard(f: SpectrumFrame) -> bool:
+        per = (f.stop_hz - f.start_hz) / (len(f.bins) - 1)
+        i, r = round((hz - f.start_hz) / per), max(1, round(width_hz / 2 / per))
+        near = f.bins[max(0, i - r):i + r + 1]
+        return bool(near) and max(near) >= sorted(f.bins)[len(f.bins) // 2] + SIGNAL_DB
+    frames = [f for f in frames if len(f.bins) > 1]
+    if not frames or not heard(frames[-1]):
+        return "noise"
+    talk_only = hz >= 30e6 and not 87.5e6 <= hz <= 137e6
+    return "steady" if talk_only and len(frames) >= STEADY_FRAMES and sum(map(heard, frames)) >= .95 * len(frames) else "signal"
+
+
 def format_mhz(hz: float, decimals: int = 3) -> str:
     return f"{hz / 1e6:.{decimals}f} MHz"
 
@@ -49,7 +70,7 @@ def format_mhz(hz: float, decimals: int = 3) -> str:
 
 def receiver_kind_name(src: SpectrumSource) -> str:
     """Display name of the receiver software feeding a real spectrum."""
-    return {"openwebrx": "OpenWebRX", "websdr": "WebSDR"}.get(src.receiver_kind, "KiwiSDR")
+    return {"openwebrx": "OpenWebRX", "websdr": "WebSDR", "usb": _("My antenna")}.get(src.receiver_kind, "KiwiSDR")
 
 class SpectrumCanvas(Gtk.DrawingArea):
     def __init__(self, palette: Palette, on_tune: Callable[[float], None] | None = None) -> None:
@@ -67,6 +88,10 @@ class SpectrumCanvas(Gtk.DrawingArea):
         self.frame: SpectrumFrame | None = None
         self.frames_received = 0
         self._on_tune = on_tune
+        self.on_tuned: Callable[[float, str], None] = lambda _hz, _what: None     # set by the panel
+        self._recent: deque[SpectrumFrame] = deque(maxlen=60)
+        self._hover_x: float | None = None
+        self.hint: tuple[str, ...] = ()         # what the last click found, over the plot for a few seconds
         self._rows: deque[bytes] = deque(maxlen=WF_ROWS)
         self._wf_buf: bytearray | None = None      # RGB24 pixels of the ring buffer
         self._wf_head = 0
@@ -77,6 +102,10 @@ class SpectrumCanvas(Gtk.DrawingArea):
         click = Gtk.GestureClick(button=Gdk.BUTTON_PRIMARY)
         click.connect("pressed", self._on_click)
         self.add_controller(click)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", lambda _c, x, _y: self._hover(x))
+        motion.connect("leave", lambda _c: self._hover(None))
+        self.add_controller(motion)
         self.set_cursor_from_name("crosshair")
         self._update_tooltip()
 
@@ -115,12 +144,13 @@ class SpectrumCanvas(Gtk.DrawingArea):
 
     def clear(self) -> None:
         self.frame = None
+        self._recent.clear()
         self._rows.clear()
         self._rebuild_waterfall()
 
     def _update_tooltip(self) -> None:
         if self.source.kind == "real":
-            tip = _("Real spectrum from {rx}. Click to tune the receiver.").format(rx=self.source.receiver)
+            tip = None                  # the label at the pointer says it; a tooltip covered the signals
         elif self.source.kind == "off":
             tip = _("The analyser is switched off.")
         else:
@@ -140,8 +170,10 @@ class SpectrumCanvas(Gtk.DrawingArea):
         if old is not None and (old.synthetic != frame.synthetic or abs(old.start_hz - frame.start_hz) > 1
                                 or abs(old.stop_hz - frame.stop_hz) > 1):
             self._rows.clear()          # new band / span / source: history of another range is meaningless
+            self._recent.clear()
             self._rebuild_waterfall()
         self.frame = frame
+        self._recent.append(frame)
         self.frames_received += 1
         idx = self._index(frame)
         row = bytes(idx(v) for v in frame.bins)
@@ -189,13 +221,88 @@ class SpectrumCanvas(Gtk.DrawingArea):
         return left, max(10.0, w - left - 14)
 
     def _on_click(self, _g: Gtk.GestureClick, _n: int, x: float, _y: float) -> None:
-        if not self.frame or not self._on_tune:
+        hz = self.hz_at(x)
+        if hz is None or not self._on_tune:
             return
+        assert self.frame is not None
+        what = "" if self.frame.synthetic else signal_at(self._recent, hz)
+        self.frame = replace(self.frame, marker_hz=hz)       # the marker moves now, not with the next frame
+        self.queue_draw()
+        self._on_tune(hz)
+        self.on_tuned(hz, what)
+
+    def hz_at(self, x: float) -> float | None:
+        """The frequency a click at x means: the strongest signal within SNAP_PX, else the spot itself."""
+        f = self.frame
+        if f is None or len(f.bins) < 2:
+            return None
         left, pw = self._plot_x(self.get_width())
         t = (x - left) / pw
-        if 0 <= t <= 1:
-            f = self.frame.start_hz + t * (self.frame.stop_hz - self.frame.start_hz)
-            self._on_tune(round(f / 500) * 500)
+        if not 0 <= t <= 1:
+            return None
+        if not f.synthetic:
+            n = len(f.bins) - 1
+            lo, hi = max(0, round((t - SNAP_PX / pw) * n)), min(n, round((t + SNAP_PX / pw) * n))
+            best = max(range(lo, hi + 1), key=lambda i: f.bins[i])
+            if f.bins[best] >= sorted(f.bins)[len(f.bins) // 2] + SIGNAL_DB:
+                t = best / n
+        return round((f.start_hz + t * (f.stop_hz - f.start_hz)) / 500) * 500
+
+    def _hover(self, x: float | None) -> None:
+        self._hover_x = x
+        self.queue_draw()
+
+    def set_hint(self, *parts: str) -> None:
+        self.hint = parts
+        self.queue_draw()
+
+    def _draw_hint(self, cr: cairo.Context, w: float, h: float) -> None:
+        """Drawn, not a label on top: GTK sometimes never gave such a label a size, so it stayed unseen."""
+        if not self.hint:
+            return
+        p = self.palette
+        lines = [" ".join(self.hint)]
+        cr.select_font_face("Ubuntu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(13)
+        if cr.text_extents(lines[0]).x_advance > w - 50:
+            lines = list(self.hint)
+        bw = max(cr.text_extents(t).x_advance for t in lines) + 26
+        bh = 18 * len(lines) + 10
+        x, y = (w - bw) / 2, h - bh - 8
+        rounded_rect(cr, x, y, bw, bh, 8)
+        cr.set_source_rgba(*p.rgba("panel2", .95))
+        cr.fill_preserve()
+        cr.set_source_rgba(*p.rgba("amber", .7))
+        cr.set_line_width(1)
+        cr.stroke()
+        for i, t in enumerate(lines):
+            text(cr, t, w / 2, y + 18 + 18 * i, 13, p.rgba("text"), bold=True, align="center")
+
+    def _draw_hover(self, cr: cairo.Context, left: float, pw: float, h: float) -> None:
+        """At the pointer: where a click would tune to."""
+        hz = self.hz_at(self._hover_x) if self._hover_x is not None else None
+        if hz is None or self.frame is None or self.source.kind != "real":
+            return
+        p = self.palette
+        x = self._marker_x(self.frame, left, pw, hz)
+        cr.save()
+        cr.set_dash([4, 3])
+        cr.set_line_width(1)
+        cr.set_source_rgba(*p.rgba("amber", .9))
+        cr.move_to(round(x) + .5, 24)
+        cr.line_to(round(x) + .5, h)
+        cr.stroke()
+        cr.restore()
+        lw = 150
+        bx = min(max(left, x - lw / 2), left + pw - lw)
+        rounded_rect(cr, bx, 2, lw, 22, 4)
+        cr.set_source_rgba(*p.rgba("panel2", .95))
+        cr.fill_preserve()
+        cr.set_source_rgba(*p.rgba("amber", .8))
+        cr.set_line_width(1)
+        cr.stroke()
+        text(cr, _("Click: {mhz}").format(mhz=format_mhz(hz)), bx + lw / 2, 18, 12.5, p.rgba("text"), bold=True,
+             align="center")
 
     # ------------------------------------------------------------------ drawing
     def _draw(self, _a: Gtk.DrawingArea, cr: cairo.Context, w: int, h: int) -> None:
@@ -216,6 +323,7 @@ class SpectrumCanvas(Gtk.DrawingArea):
         else:
             self._draw_freq_axis(cr, left, 18, pw, f)
             self._draw_waterfall(cr, 0, 28, w, h - 28, f, left, pw)
+        self._draw_hover(cr, left, pw, h)
         mark_y = 14 if self.view == "spectrum" else h - 8
         if self.source.kind == "off":
             text(cr, _("Analyser off"), w / 2, h / 2, 13, p.rgba("text_dim"), align="center")
@@ -227,6 +335,7 @@ class SpectrumCanvas(Gtk.DrawingArea):
         else:
             text(cr, _("REAL · {rx}").format(rx=self.source.receiver or receiver_kind_name(self.source))[:60], left + pw - 4, mark_y, 10,
                  p.rgba("green", .9), bold=True, align="right")
+        self._draw_hint(cr, w, h)
 
     @staticmethod
     def _peaks(f: SpectrumFrame, top: float, bottom: float, count: int = 3) -> list[int]:
@@ -436,6 +545,8 @@ class SpectrumPanel(Gtk.Box):
         frame = Gtk.Box(margin_start=6, margin_end=6, margin_top=6, margin_bottom=6)
         frame.append(self.canvas)
         self.append(frame)
+        self._hint_source = 0
+        self.canvas.on_tuned = self._tuned
         self.btn_spectrum.connect("toggled", self._view_toggled)
         self.mode_buttons["FM"].set_active(True)
 
@@ -492,8 +603,28 @@ class SpectrumPanel(Gtk.Box):
         if not self._syncing and self._on_analyzer:
             self._on_analyzer(b.get_active())
 
+    def _tuned(self, hz: float, what: str) -> None:
+        """Say what a click did: most clicks land in silence, which looked as if nothing had happened."""
+        if not what:
+            return
+        self.canvas.set_hint(_("Tuned to {mhz}.").format(mhz=format_mhz(hz)), {
+            "noise": _("Only noise here now: you will hear something when somebody talks."),
+            "steady": _("This signal never stops: it is usually interference, not a conversation."),
+            "signal": _("There is a signal here now."),
+        }[what])
+        if self._hint_source:
+            GLib.source_remove(self._hint_source)
+        self._hint_source = GLib.timeout_add_seconds(HINT_S, self._hide_hint)
+
+    def _hide_hint(self) -> bool:
+        self._hint_source = 0
+        self.canvas.set_hint()
+        return GLib.SOURCE_REMOVE
+
     def set_source(self, src: SpectrumSource) -> None:
         """Label and canvas follow where the data come from."""
+        if src.kind != "real":
+            self.canvas.set_hint()
         self.canvas.set_source(src)
         self._syncing = True
         self.power.set_active(src.kind != "off")
@@ -506,10 +637,13 @@ class SpectrumPanel(Gtk.Box):
         if src.kind == "real":
             if src.receiver_kind == "openwebrx":
                 self.demo_tag.set_label(_("REAL SPECTRUM · OPENWEBRX"))
+            elif src.receiver_kind == "usb":
+                self.demo_tag.set_label(_("REAL SPECTRUM · MY ANTENNA"))
             else:
                 self.demo_tag.set_label(_("REAL SPECTRUM · KIWISDR"))
             self.demo_tag.add_css_class("live")
-            tip = _("Spectrum computed by the receiver {rx} and received live.").format(rx=src.receiver)
+            tip = (_("Spectrum of what your own USB receiver hears now.") if src.receiver_kind == "usb" else
+                   _("Spectrum computed by the receiver {rx} and received live.").format(rx=src.receiver))
             if not calibrated:
                 tip += " " + _("Levels are in dB relative to the receiver's full scale, not calibrated dBm.")
             self.demo_tag.set_tooltip_text(tip)

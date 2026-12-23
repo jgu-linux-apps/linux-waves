@@ -122,7 +122,8 @@ class ListenDialog(Adw.Dialog):
                 row.add_suffix(btn)
             g.add(row)
             if current:
-                lo, hi = (st.band_lo_hz, st.band_hi_hz) if st.band_hi_hz > st.band_lo_hz else (b.start_hz, b.stop_hz)
+                window = st.band_hi_hz > st.band_lo_hz and st.info.kind != "usb"      # the own tuner goes anywhere
+                lo, hi = (st.band_lo_hz, st.band_hi_hz) if window else (b.start_hz, b.stop_hz)
                 for ch in channels_in(lo, hi, self.cat):
                     crow = Adw.ActionRow(title=_esc(_(ch.label)), subtitle=f"{ch.hz / 1e6:.5f} MHz {ch.mode}")
                     tune = Gtk.Button(label=_("Listen"), valign=Gtk.Align.CENTER, css_classes=["lw-connect-btn"])

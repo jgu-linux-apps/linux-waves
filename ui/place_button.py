@@ -18,11 +18,11 @@ if TYPE_CHECKING:
 class PlaceButton(Gtk.MenuButton):
     def __init__(self, ctx: "AppContext", on_place: Callable[[str], bool]) -> None:
         super().__init__(css_classes=["lw-chip"],
-                         tooltip_text=_("Where you are: receivers are listed from the nearest"))
+                         tooltip_text=_("The place whose radio you want to hear: your own, or any city in the world"))
         self.ctx, self._on_place = ctx, on_place
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8, margin_bottom=8,
                       margin_start=8, margin_end=8)
-        self.entry = Gtk.Entry(placeholder_text=_("your city or airport (Enter)"), width_chars=26)
+        self.entry = Gtk.Entry(placeholder_text=_("any city in the world (Enter)"), width_chars=26)
         self.entry.connect("activate", lambda _e: self._entered())
         box.append(self.entry)
         self.note = Gtk.Label(css_classes=["lw-label-dim"], xalign=0, wrap=True, max_width_chars=34,

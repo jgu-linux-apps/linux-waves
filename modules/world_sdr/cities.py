@@ -24,12 +24,12 @@ ENGLISH = {"Warszawa": "Warsaw", "Kraków": "Cracow"}
 
 # airport code: the city's names (Polish and English)
 ABROAD: dict[str, tuple[str, ...]] = {
-    "PRG": ("Praga", "Prague"), "VIE": ("Wiedeń", "Vienna"), "FCO": ("Rzym", "Rome"), "CDG": ("Paryż", "Paris"),
-    "LHR": ("Londyn", "London"), "SVO": ("Moskwa", "Moscow"), "MUC": ("Monachium", "Munich"),
-    "CGN": ("Kolonia", "Cologne"), "CPH": ("Kopenhaga", "Copenhagen"), "LIS": ("Lizbona", "Lisbon"),
+    "PRG": ("Praga", "Prague", "Praha"), "VIE": ("Wiedeń", "Vienna", "Wien"), "FCO": ("Rzym", "Rome", "Roma"), "CDG": ("Paryż", "Paris"),
+    "LHR": ("Londyn", "London"), "SVO": ("Moskwa", "Moscow"), "MUC": ("Monachium", "Munich", "München"),
+    "CGN": ("Kolonia", "Cologne", "Köln"), "CPH": ("Kopenhaga", "Copenhagen", "København"), "LIS": ("Lizbona", "Lisbon"),
     "ATH": ("Ateny", "Athens"), "BRU": ("Bruksela", "Brussels"), "BUD": ("Budapeszt", "Budapest"),
-    "OTP": ("Bukareszt", "Bucharest"), "BEG": ("Belgrad", "Belgrade"), "KBP": ("Kijów", "Kyiv", "Kiev"),
-    "LWO": ("Lwów", "Lviv"), "VNO": ("Wilno", "Vilnius"), "KUN": ("Kowno", "Kaunas"), "RIX": ("Ryga", "Riga"),
+    "OTP": ("Bukareszt", "Bucharest"), "BEG": ("Belgrad", "Belgrade"),
+    "VNO": ("Wilno", "Vilnius"), "KUN": ("Kowno", "Kaunas"), "RIX": ("Ryga", "Riga"),
     "TLL": ("Tallin", "Tallinn"), "HEL": ("Helsinki",), "ARN": ("Sztokholm", "Stockholm"),
     "GOT": ("Göteborg", "Gothenburg"), "OSL": ("Oslo",), "DRS": ("Drezno", "Dresden"), "LEJ": ("Lipsk", "Leipzig"),
     "NUE": ("Norymberga", "Nuremberg"), "FRA": ("Frankfurt",), "HAJ": ("Hanower", "Hanover"),
@@ -46,8 +46,28 @@ ABROAD: dict[str, tuple[str, ...]] = {
     "KEF": ("Reykjavik",), "MSQ": ("Mińsk", "Minsk"), "ZAG": ("Zagrzeb", "Zagreb"), "LJU": ("Lublana", "Ljubljana"),
     "BTS": ("Bratysława", "Bratislava"), "KSC": ("Koszyce", "Kosice"), "OSR": ("Ostrawa", "Ostrava"),
     "SOF": ("Sofia",), "SKP": ("Skopje",), "SJJ": ("Sarajewo", "Sarajevo"), "TIA": ("Tirana",),
-    "RMO": ("Kiszyniów", "Chisinau"), "ODS": ("Odessa", "Odesa"), "HRK": ("Charków", "Kharkiv"),
+    "RMO": ("Kiszyniów", "Chisinau"),
     "LED": ("Petersburg", "Saint Petersburg"), "KGD": ("Kaliningrad", "Królewiec"), "EVN": ("Erywań", "Yerevan"),
     "DEL": ("Delhi",), "DXB": ("Dubaj", "Dubai"), "SKG": ("Saloniki", "Thessaloniki"),
     "HKG": ("Hongkong", "Hong Kong"), "PMI": ("Majorka", "Mallorca"),
 }
+
+# cities with their own position (the airport list lacks them, or knows only an airport far outside): country code, names
+WORLD: tuple[tuple[str, float, float, tuple[str, ...]], ...] = (
+    ("UA", 50.45, 30.52, ("Kijów", "Kyiv", "Kiev", "Київ")), ("UA", 49.84, 24.03, ("Lwów", "Lviv", "Львів")),
+    ("UA", 46.48, 30.73, ("Odessa", "Odesa", "Одеса")), ("UA", 49.99, 36.23, ("Charków", "Kharkiv", "Харків")),
+    ("UA", 48.46, 35.04, ("Dniepr", "Dnipro", "Дніпро")), ("UA", 47.84, 35.14, ("Zaporoże", "Zaporizhzhia", "Запоріжжя")),
+    ("UA", 49.23, 28.47, ("Winnica", "Vinnytsia", "Вінниця")), ("UA", 51.49, 31.29, ("Czernihów", "Chernihiv", "Чернігів")),
+    ("UA", 50.91, 34.80, ("Sumy", "Суми")), ("UA", 49.55, 25.59, ("Tarnopol", "Ternopil", "Тернопіль")),
+    ("UA", 50.75, 25.33, ("Łuck", "Lutsk", "Луцьк")), ("UA", 50.62, 26.25, ("Równe", "Rivne", "Рівне")),
+    ("UA", 48.92, 24.71, ("Iwano-Frankiwsk", "Ivano-Frankivsk", "Івано-Франківськ")),
+    ("UA", 48.29, 25.94, ("Czerniowce", "Chernivtsi", "Чернівці")), ("UA", 48.62, 22.29, ("Użhorod", "Uzhhorod", "Ужгород")),
+    ("UA", 49.42, 26.99, ("Chmielnicki", "Khmelnytskyi", "Хмельницький")), ("UA", 50.25, 28.66, ("Żytomierz", "Zhytomyr", "Житомир")),
+    ("UA", 49.44, 32.06, ("Czerkasy", "Cherkasy", "Черкаси")), ("UA", 49.59, 34.55, ("Połtawa", "Poltava", "Полтава")),
+    ("UA", 48.51, 32.26, ("Kropywnycki", "Kropyvnytskyi", "Кропивницький")),
+    ("UA", 46.97, 32.00, ("Mikołajów", "Mykolaiv", "Миколаїв")), ("UA", 46.64, 32.61, ("Chersoń", "Kherson", "Херсон")),
+    ("UA", 48.00, 37.80, ("Donieck", "Donetsk", "Донецьк")),
+    ("GB", 53.80, -1.55, ("Leeds",)), ("JP", 35.01, 135.77, ("Kioto", "Kyoto", "京都")),
+    ("IN", 12.97, 77.59, ("Bengaluru", "Bangalore")), ("PH", 14.60, 120.98, ("Manila",)),
+    ("VN", 21.03, 105.85, ("Hanoi", "Hà Nội")),
+)

@@ -20,6 +20,7 @@ from pathlib import Path
 
 from core.i18n import N_
 
+from . import world
 from .airfields import AirChannel, Airfield, airfields_near
 from .listen import distance_km
 
@@ -91,18 +92,24 @@ def town_near(lat: float, lon: float) -> str:
 
 
 def lines_near(lat: float, lon: float) -> list[tuple[float, Airfield]]:
-    """All train channels first (following the voice finds the one in use), then known lines; [] outside Poland.
+    """All train channels first (following the voice finds the one in use), then known lines. In the USA and Canada:
+    the towns with a receiver for the railway band. [] elsewhere.
     Lines that are or may be digital come last: nothing may ever be heard there."""
     here = airfields_near(lat, lon, 1, 100.0)
     rows = sorted(((x.distance_km(lat, lon), x) for x in (*LINES, *_load()[0])), key=lambda x: x[0])
     if (not here or here[0][1].country != "PL") and rows[0][0] > BORDER_KM:      # Suwałki: a Lithuanian airfield is nearer
-        return []
+        return world.places_near(lat, lon, "rail", world.AAR)
     everything = Airfield("all", N_("All train channels R1–R7"), "PL", lat, lon, False,
                           tuple(_ch(n) for n in CHANNELS), reach_km=ANY_TRAIN_KM)
     rows = [x for x in rows if x[0] <= NEAR_KM]
     digital = [x for x in rows if not x[1].channels][:MAX_DIGITAL]
     heard = [x for x in rows if x[1].channels][:MAX_LINES - len(digital)]
     return [(0.0, everything)] + sorted(heard, key=lambda x: bool(x[1].note)) + digital
+
+
+# train radio is digital on the whole network, so no receiver there helps: GSM-R (Great Britain, Netherlands) or TETRA
+# (Finland). Source: Wikipedia, GSM-R, read on 2026-12-23. Other countries are not listed because it is not known for sure.
+DIGITAL_COUNTRIES = frozenset(("GB", "NL", "FI"))
 
 
 def is_voice(hz: float, name: str = "") -> bool:

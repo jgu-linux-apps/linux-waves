@@ -33,6 +33,7 @@ class Topic:
     FAVORITES_CHANGED = "ptt.favorites"        # list[str]: favourite channel ids
     RECEIVER_STATE = "sdr.receiver.state"      # ReceiverState (real KiwiSDR connection)
     AUDIO_LEVEL = "audio.level"                # AudioLevel: playback / microphone meters
+    USB_DEVICES = "sdr.usb"                    # tuple[UsbDevice, ...]: the user's own USB receivers plugged in now
     DIRECTORY_LOADED = "sdr.directory"         # Directory: public KiwiSDR list (after a user request)
     PTT_STATE = "ptt.link.state"               # PttState: Mumble connection (or demo)
     CHANNELS_CHANGED = "ptt.channels"          # None: channel list / users replaced (server roster)

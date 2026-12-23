@@ -56,6 +56,7 @@ NOTICES = {"no_microphone": N_("No microphone available – check the sound sett
            "no_codec": N_("The Opus voice codec (libopus0) is missing."),
            "not_connected": N_("Not connected to a voice server.")}
 
+USB_LOOK_S = 3               # how often the app looks whether a USB receiver was plugged in
 RIGHT_COLUMN_WIDTH = 340     # TALK key (236 px) + margins
 LEFT_COLUMN_WIDTH = RIGHT_COLUMN_WIDTH   # channels: same as the right column; the centre takes the rest
 MEDIUM_COLUMNS = (290, 290)  # (left, right) at most 1520sp wide
@@ -105,6 +106,7 @@ class MainWindow(Adw.ApplicationWindow):
                        bus.subscribe(Topic.SPECTRUM_FRAME, self._on_frame),
                        bus.subscribe(Topic.SPECTRUM_SOURCE, self._on_spectrum_source),
                        bus.subscribe(Topic.UPDATE, self.show_update),
+                       bus.subscribe(Topic.USB_DEVICES, lambda _d: self.home.usb_changed()),
                        bus.subscribe(Topic.RECEIVER_STATE, self._on_receiver),
                        bus.subscribe(Topic.DIRECTORY_LOADED, self._on_directory),
                        bus.subscribe(Topic.AUDIO_LEVEL, self._on_audio_level),
@@ -123,6 +125,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.connect("close-request", self._on_close)
         self._meter_timer = GLib.timeout_add(33, self._animate_meters)
         self._uptime_timer = GLib.timeout_add_seconds(20, self._update_uptime)
+        self._usb_timer = GLib.timeout_add_seconds(USB_LOOK_S, self._look_for_usb) if ctx.usb_scan is not None else 0
         self._update_uptime()
 
         self.channels.set_channels(ctx.channels.all(), ctx.channels.favorites())
@@ -142,6 +145,11 @@ class MainWindow(Adw.ApplicationWindow):
         self._refresh_conn_label()
         self.tab_buttons[self._tab].set_active(True)
         self._show_tab()
+        ctx.look_for_usb()
+
+    def _look_for_usb(self) -> bool:
+        self.ctx.look_for_usb()
+        return GLib.SOURCE_CONTINUE
 
     # ------------------------------------------------------------------ build
     def _build_topbar(self, pal) -> Gtk.Widget:
@@ -324,7 +332,7 @@ class MainWindow(Adw.ApplicationWindow):
         """Where the dial may go: the band the OpenWebRX tuner is on, the KiwiSDR range, else the demo span."""
         st = self.ctx.receiver_state
         if self.ctx.spectrum_source.kind == "real" and st.status is ReceiverStatus.CONNECTED:
-            if st.band_hi_hz > st.band_lo_hz:
+            if st.band_hi_hz > st.band_lo_hz and (st.info is None or st.info.kind != "usb"):
                 return st.band_lo_hz, st.band_hi_hz
             if st.info is not None and st.info.max_hz > st.info.min_hz:
                 return st.info.min_hz, st.info.max_hz
@@ -342,7 +350,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.ctx.save_settings()
 
     def _split_moved(self, paned: Gtk.Paned, _p: object) -> None:
-        if not paned.props.position_set or not self.receiver.get_visible():
+        if not paned.props.position_set or not self.receiver.get_visible() or not self.paned.get_visible():
             return
         pos = paned.get_position()                  # at the very bottom: "as tall as fits", also in a larger window
         self.ctx.settings.sdr_list_height = 0 if pos >= paned.props.max_position - 2 else pos
@@ -368,7 +376,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.spectrum.size_btn.set_label(_("Make smaller") if big else _("Enlarge"))
         self.spectrum.set_size_request(-1, (330 if big else 150 if self.get_height() < 850 else 210) if sdr else 170)
         if sdr:
-            self.rx_split.set_position(self.ctx.settings.sdr_list_height or 10000)     # clamped to what fits
+            self._split_list()
+
+    def _split_list(self) -> None:
+        self.rx_split.set_position(self.ctx.settings.sdr_list_height or 10000)         # clamped to what fits
 
     def _playing_name(self) -> str:
         return self.now.title.get_label() if self.now.has_css_class("on") else ""
@@ -401,6 +412,12 @@ class MainWindow(Adw.ApplicationWindow):
         else:
             self.analyser.set_visible(self._tab != "world_map")
             self.spectrum.set_visible(self._tab != "world_map")
+        # an empty lower half would still take its share of the height from the list above it
+        lower = self._tab != "world_sdr" or self.analyser.get_visible()
+        if lower != self.paned.get_visible():
+            self.paned.set_visible(lower)
+            if lower and self._tab == "world_sdr":
+                self._split_list()
 
     def _place_key(self, talk: bool) -> None:
         """One TALK key: large in the middle of the Talk page, in the right column beside the map."""
@@ -553,7 +570,8 @@ class MainWindow(Adw.ApplicationWindow):
             text, cls = _(STATUS_TEXT[state]), state.value.lower()
         else:
             kind = self.ctx.receiver_state.info.kind if self.ctx.receiver_state.info else "kiwisdr"
-            text, cls = (_("RX • OPENWEBRX") if kind == "openwebrx" else _("RX • KIWISDR")), "rx"
+            text, cls = (_("RX • OPENWEBRX") if kind == "openwebrx" else _("RX • MY ANTENNA") if kind == "usb" else
+                         _("RX • KIWISDR")), "rx"
         self.status_label.set_label(text)
         self.status_pill.set_tooltip_text(text)
         self.status_pill.set_visible(self.demo or live or self.ctx.ptt_state.link is PttLink.CONNECTED)
@@ -626,7 +644,8 @@ class MainWindow(Adw.ApplicationWindow):
         def label(srv) -> str:
             return " • ".join((category_title(catalog.category_of(srv)), _(COMMUNITY_SHORT[srv.community])))
         if self.demo:                             # otherwise the Talk page itself is this list
-            self.channels.community.set_servers(catalog.sort_servers(self.ctx.polish_servers(), self.ctx.server_status),
+            self.channels.community.set_servers(catalog.sort_servers(
+                self.ctx.polish_servers() if self.talk.polish else [], self.ctx.server_status),
                                                 self.ctx.server_status, label)
         self.talk.set_servers(self.ctx.voice_servers(), self.ctx.server_status, label, bool(self.ctx.settings.frn_email))
 
@@ -838,7 +857,9 @@ class MainWindow(Adw.ApplicationWindow):
         st = self.ctx.receiver_state
         if st.status is ReceiverStatus.CONNECTED:
             name = st.info.name if st.info and st.info.name else st.address
-            if st.info is not None and st.info.kind == "openwebrx":
+            if st.info is not None and st.info.kind == "usb":
+                parts.append(_("My antenna: {mhz:.4f} MHz {mode}").format(mhz=st.frequency_khz / 1000, mode=st.mode))
+            elif st.info is not None and st.info.kind == "openwebrx":
                 parts.append(_("OpenWebRX: receiving from {name} — {mhz:.4f} MHz {mode}").format(
                     name=name, mhz=st.frequency_khz / 1000, mode=st.mode))
             else:
@@ -975,7 +996,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.ctx.save_settings()
         for sub in self._subs:
             sub.cancel()
-        for t in (self._meter_timer, self._uptime_timer):
+        for t in (self._meter_timer, self._uptime_timer, self._usb_timer):
             GLib.source_remove(t)
         return False
 

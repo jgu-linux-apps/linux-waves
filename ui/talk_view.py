@@ -9,8 +9,10 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk  # noqa: E402
 
-from core.i18n import N_, _  # noqa: E402
+from core.i18n import N_, _, current_language  # noqa: E402
 from core.models import Community, PttLink, PttState, ServerStatus, VoiceServer  # noqa: E402
+
+from modules.world_sdr.directory import system_timezone  # noqa: E402
 
 from .cards import BAD, GOOD, OFF, SceneCard, big_tile  # noqa: E402
 from .palette import Palette  # noqa: E402
@@ -18,6 +20,10 @@ from .palette import Palette  # noqa: E402
 CARDS = (("talk", N_("Conversations in Polish"), N_("People with walkie-talkies and computers, all over Poland.")),
          ("cb", N_("CB radio"), N_("The internet network of Polish CB radio stations.")),
          ("world", N_("World"), N_("Servers in other countries, mostly in English.")))
+# for people who do not speak Polish: the same servers, sorted another way
+CARDS_ABROAD = (("world", N_("Conversations in English"), N_("Open servers: anyone may join.")),
+                ("talk", N_("Radio people"), N_("Radio amateurs and walkie-talkie fans.")),
+                ("cb", N_("Other languages"), N_("Polish, German and other servers.")))
 LANGUAGES = {"pl": N_("in Polish"), "en": N_("in English"), "de": N_("in German"), "fr": N_("in French")}
 
 
@@ -32,7 +38,16 @@ def status_text(srv: VoiceServer, st: ServerStatus | None) -> str:
     return _("{n} online").format(n=st.users) if st.users else _("nobody there now")
 
 
-def card_of(srv: VoiceServer) -> str:
+def speaks_polish() -> bool:
+    """By the language of the app or the clock of the computer, not by the place whose radio is listened to."""
+    return current_language() == "pl" or system_timezone() == "Europe/Warsaw"
+
+
+def card_of(srv: VoiceServer, polish: bool = True) -> str:
+    if not polish:
+        return ("cb" if srv.country == "PL" or srv.category.startswith("pl-") else
+                "talk" if srv.community in (Community.HAM, Community.PMR, Community.CB) else
+                "world" if srv.language in ("", "en") else "cb")
     if srv.community is Community.CB:
         return "cb"
     return "talk" if srv.country == "PL" or srv.category.startswith("pl-") else "world"
@@ -64,7 +79,7 @@ class ServerCard(SceneCard):
         facts = [main.title]
         if main.rf_linked:
             facts.append(_("linked to real radio"))
-        if main.language in LANGUAGES and main.language != "pl":
+        if main.language in LANGUAGES and (main.language != "pl" or not self.view.polish):
             facts.append(_(LANGUAGES[main.language]))
         self.set_state(GOOD if people(main) else BAD if main.needs_account and answers(main) and not has_account else OFF,
                        text, detail=" • ".join(facts))
@@ -89,6 +104,7 @@ class TalkView(Gtk.Stack):
         self._state = PttState()
         self._key: tuple | None = None
 
+        self.polish = speaks_polish()
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         top = Gtk.Box(spacing=12, margin_start=4)
         self.title = Gtk.Label(xalign=0, css_classes=["lw-home-q"], ellipsize=3, label=_("Who do you want to talk to?"))
@@ -97,14 +113,15 @@ class TalkView(Gtk.Stack):
         top.append(self.about)
         page.append(top)
         cards = Gtk.Box(spacing=12, homogeneous=True, vexpand=True)
-        self.cards = {cid: ServerCard(self, cid, palette, _(title), _(about)) for cid, title, about in CARDS}
+        self.cards = {cid: ServerCard(self, cid, palette, _(title), _(about))
+                      for cid, title, about in (CARDS if self.polish else CARDS_ABROAD)}
         for card in self.cards.values():
             cards.append(card)
         page.append(cards)
         page.append(Gtk.Label(label=_("More"), xalign=0, margin_start=4, css_classes=["lw-home-sub"]))
         tiles = Gtk.Box(spacing=12, homogeneous=True)
         self.all_btn = big_tile("lw-server-symbolic", _("All servers"), _("The whole list, with filters"), on_all,
-                                _("The whole list, also outside Poland, with filters"))
+                                _("The whole list, with filters"))
         self.address_btn = big_tile("system-search-symbolic", _("I have a server address"), _("Type the address from your friends"),
                                     on_address)
         self.sound_btn = big_tile("lw-sliders-symbolic", _("Microphone and sound"), _("Volume, noise, echo"), on_sound)
@@ -120,8 +137,6 @@ class TalkView(Gtk.Stack):
         room.append(self.room_name)
         self.key_slot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, vexpand=True)
         room.append(self.key_slot)
-        room.append(Gtk.Label(label=_("Silence? Often nobody is at the computer. Try in the evening."), wrap=True,
-                              justify=Gtk.Justification.CENTER, css_classes=["lw-label-dim", "lw-small"]))
         self.add_named(room, "room")
         self._refresh()
 
@@ -136,7 +151,7 @@ class TalkView(Gtk.Stack):
                     describe: Callable[[VoiceServer], str], has_account: bool = False) -> None:
         self._servers, self._status, self.describe, self._has_account = list(servers), dict(status), describe, has_account
         for cid, card in self.cards.items():
-            card.fill([s for s in self._servers if card_of(s) == cid], self._status, has_account)
+            card.fill([s for s in self._servers if card_of(s, self.polish) == cid], self._status, has_account)
 
     def set_state(self, state: PttState) -> None:
         self._state = state

@@ -8,6 +8,8 @@ which adapter handles it:
    receiver the user chose, not a scan); an OpenWebRX answer means OpenWebRX;
 3. anything else goes to the KiwiSDR adapter, exactly as before v0.0.6.
 
+``usb://0`` is the user's own USB receiver (usb.py): recognised by its address, never looked for on the network.
+
 Only one adapter is connected at a time."""
 from __future__ import annotations
 
@@ -18,7 +20,7 @@ from typing import Any
 from core.contracts import ReceiverBackend
 from core.models import ReceiverInfo
 
-from . import openwebrx
+from . import openwebrx, usb
 from .kiwisdr import KiwiSDRReceiver, format_address, parse_address
 
 log = logging.getLogger(__name__)
@@ -27,6 +29,8 @@ log = logging.getLogger(__name__)
 def receiver_key(address: str) -> str:
     """Canonical form used for saving and comparing: OpenWebRX URLs stay URLs, KiwiSDR stays host:port."""
     t = (address or "").strip()
+    if usb.is_usb(t):
+        return usb.usb_address(usb.device_index(t))
     if "://" in t:
         return openwebrx.normalize_url(t)
     return format_address(*parse_address(t))
@@ -34,9 +38,10 @@ def receiver_key(address: str) -> str:
 
 class ReceiverRouter(ReceiverBackend):
     def __init__(self, kiwi: KiwiSDRReceiver, owrx: openwebrx.OpenWebRXReceiver, *,
-                 directory: Callable[[], Any] | None = None) -> None:
+                 directory: Callable[[], Any] | None = None, own: usb.UsbReceiver | None = None) -> None:
         self.kiwi = kiwi
         self.owrx = owrx
+        self.own = own                            # the user's USB receiver, None: not built in (tests)
         self._directory = directory or (lambda: None)
         self.active: ReceiverBackend = kiwi
         self._turn = 0                            # one per open() and close(): tells an overtaken open() to stop
@@ -51,14 +56,18 @@ class ReceiverRouter(ReceiverBackend):
     def spectrum_enabled(self, value: bool) -> None:
         self.kiwi.spectrum_enabled = value
         self.owrx.spectrum_enabled = value
+        if self.own is not None:
+            self.own.spectrum_enabled = value
 
     @property
     def kind(self) -> str:
-        return "openwebrx" if self.active is self.owrx else "kiwisdr"
+        return "openwebrx" if self.active is self.owrx else "usb" if self.active is self.own else "kiwisdr"
 
     @property
     def modes(self) -> tuple[str, ...]:
-        return self.owrx.modes if self.active is self.owrx else tuple(m for m in self.owrx.modes if m != "WFM")
+        if self.active in (self.owrx, self.own):
+            return self.active.modes      # type: ignore[attr-defined]
+        return tuple(m for m in self.owrx.modes if m != "WFM")
 
     @property
     def state(self):
@@ -73,7 +82,9 @@ class ReceiverRouter(ReceiverBackend):
         return ""
 
     async def detect(self, address: str) -> str:
-        """'openwebrx' or 'kiwisdr' for the address the user chose."""
+        """'openwebrx', 'kiwisdr' or 'usb' for the address the user chose."""
+        if self.own is not None and usb.is_usb(address):
+            return "usb"
         kind = self._listed_kind(address.strip())
         if kind in ("openwebrx", "kiwisdr"):
             return kind
@@ -90,9 +101,11 @@ class ReceiverRouter(ReceiverBackend):
             return "kiwisdr"
 
     # ---------------------------------------------------------------- contract
+    def _backend(self, kind: str) -> ReceiverBackend:
+        return self.owrx if kind == "openwebrx" else self.own if kind == "usb" and self.own is not None else self.kiwi
+
     async def probe(self, address: str) -> ReceiverInfo:
-        backend = self.owrx if await self.detect(address) == "openwebrx" else self.kiwi
-        return await backend.probe(address)
+        return await self._backend(await self.detect(address)).probe(address)
 
     async def open(self, address: str, frequency_khz: float, mode: str) -> None:
         self._turn += 1
@@ -100,9 +113,11 @@ class ReceiverRouter(ReceiverBackend):
         kind = await self.detect(address)
         if turn != self._turn:               # Disconnect or another receiver was clicked meanwhile: the newest wins
             return
-        target: ReceiverBackend = self.owrx if kind == "openwebrx" else self.kiwi
+        target = self._backend(kind)
         await self.kiwi.close()
-        await self.owrx.close()              # both, here: inside target.open() a Disconnect at this point got lost
+        if self.own is not None:
+            await self.own.close()
+        await self.owrx.close()              # all, here: inside target.open() a Disconnect at this point got lost
         if turn != self._turn:
             return
         self.active = target
@@ -114,13 +129,17 @@ class ReceiverRouter(ReceiverBackend):
         await self.active.tune(frequency_khz, mode)
 
     async def select_band(self, band_id: str, frequency_khz: float = 0.0, mode: str = "") -> None:
-        if self.active is not self.owrx:
+        if self.active not in (self.owrx, self.own):
             raise ValueError("not an OpenWebRX receiver")
-        await self.owrx.select_band(band_id, frequency_khz, mode)
+        await self.active.select_band(band_id, frequency_khz, mode)    # type: ignore[attr-defined]
 
     async def set_spectrum(self, enabled: bool) -> None:
         self.spectrum_enabled = enabled
         await self.active.set_spectrum(enabled)    # type: ignore[attr-defined]
+
+    async def apply_usb_options(self) -> None:
+        if self.own is not None:
+            await self.own.apply_options()
 
     async def close(self) -> None:
         self._turn += 1

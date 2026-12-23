@@ -112,7 +112,7 @@ class SpectrumSource:
 
 LIVE_STATION_ID = "sdr-live"        # map marker of the receiver Linux Waves is connected to
 RECEIVER_MODES = ("AM", "AMN", "USB", "LSB", "CW", "FM", "WFM")   # WFM: OpenWebRX only (v0.0.6)
-RECEIVER_KINDS = ("kiwisdr", "openwebrx", "websdr")
+RECEIVER_KINDS = ("kiwisdr", "openwebrx", "websdr", "usb")      # usb: the user's own receiver
 MAX_RECEIVER_KHZ = 6_000_000.0      # 6 GHz: upper end of what web receivers (RTL-SDR, SDRplay…) cover
 
 

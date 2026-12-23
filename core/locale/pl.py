@@ -543,8 +543,13 @@ CATALOG: dict[str, str] = {
     "Bottom (dB)": "Dół (dB)",
     "Levels are in dB relative to the receiver's full scale, not calibrated dBm.":
         "Poziomy są w dB względem pełnej skali odbiornika, a nie w skalibrowanych dBm.",
-    "Real spectrum from {rx}. Click to tune the receiver.":
-        "Prawdziwe widmo z {rx}. Kliknij, aby przestroić odbiornik.",
+    "Click: {mhz}": "Kliknij: {mhz}",
+    "Tuned to {mhz}.": "Ustawiono {mhz}.",
+    "Only noise here now: you will hear something when somebody talks.":
+        "Teraz jest tu tylko szum. Usłyszysz coś, gdy ktoś się odezwie.",
+    "This signal never stops: it is usually interference, not a conversation.":
+        "Ten sygnał trwa bez przerwy: to zwykle zakłócenie, a nie rozmowa.",
+    "There is a signal here now.": "Jest tu teraz sygnał.",
     "Waiting for spectrum data…": "Czekam na dane widma…",
     "Display range (real data)": "Zakres wyświetlania (prawdziwe dane)",
     "ANALYSER OFF": "ANALIZATOR WYŁ.",
@@ -912,8 +917,6 @@ CATALOG: dict[str, str] = {
         'krótkofalówki',
     'passes, ISS':
         'przeloty, ISS',
-    'Where you are: receivers are listed from the nearest':
-        'Gdzie jesteś: odbiorniki są pokazane od najbliższego',
     'Not every town is known: a bigger city nearby works too.':
         'Wystarczy większe miasto w pobliżu: dla Gdyni czy Sopotu wpisz Gdańsk.',
     'Channels and more…':
@@ -1056,8 +1059,6 @@ CATALOG: dict[str, str] = {
         'Porty w pobliżu: {place}',
     'When your channel is quiet, hops to another port channel of this band where somebody is talking.':
         'Gdy na Twoim kanale jest cisza, przeskakuje na inny kanał portowy w tym paśmie, na którym ktoś mówi.',
-    'Channels: port regulations of the maritime offices in Gdynia (2024) and Szczecin (2023). Some ports share a channel, so a voice can come from another port or a ship.':
-        'Kanały: przepisy portowe urzędów morskich w Gdyni (2024) i Szczecinie (2023). Niektóre porty mają ten sam kanał, więc głos może pochodzić z innego portu albo ze statku.',
     'No public receiver within {km} km has a band with these frequencies.':
         'Żaden publiczny odbiornik w promieniu {km} km nie ma pasma z tymi częstotliwościami.',
     'ch. {n}':
@@ -1076,8 +1077,6 @@ CATALOG: dict[str, str] = {
         'Kolej w pobliżu: {place}',
     'When your channel is quiet, hops to another train channel of this band where somebody is talking.':
         'Gdy na Twoim kanale jest cisza, przeskakuje na inny kanał pociągowy w tym paśmie, na którym ktoś mówi.',
-    'Channels R1–R7 are the same in all of Poland. Which line uses which comes from a hobbyist list of 2011 and may be out of date. Lines with digital GSM-R cannot be heard.':
-        'Kanały R1–R7 są takie same w całej Polsce. Przypisanie linii do kanałów pochodzi z listy hobbystów z 2011 roku i może być nieaktualne. Linii z cyfrowym GSM-R nie da się słuchać.',
     # v0.0.11: FIND tab
     "{n} near {place}": "{place} i okolice: {n}",
     "Nothing matches. Clear the search, turn off “Only with free places” or choose all types.":
@@ -1375,8 +1374,8 @@ CATALOG: dict[str, str] = {
         "Fale krótkie, {band}. Kliknij jasną linię na wykresie, żeby usłyszeć tę stację.",
     "full":
         "pełny",
-    "Play when a place is free":
-        "Włącz, gdy się zwolni",
+    "Elsewhere, free now ({n})":
+        "Gdzie indziej, wolne teraz ({n})",
     "The receiver is {km} km away: you hear what is going on there.":
         "Odbiornik stoi {km} km stąd: słychać to, co dzieje się tam.",
     "Listen {from_where}":
@@ -1385,6 +1384,8 @@ CATALOG: dict[str, str] = {
         "Wolny jest odbiornik {where}, {km} km stąd",
     "It is the only receiver near you":
         "To jedyny odbiornik w okolicy",
+    "Check that your USB receiver is plugged in":
+        "Sprawdź, czy Twój odbiornik USB jest podłączony",
     "The receiver may be switched off now":
         "Odbiornik może być teraz wyłączony",
     "All {n} receivers near you are taken":
@@ -1447,8 +1448,6 @@ CATALOG: dict[str, str] = {
         "Jak krótkofalówka, tylko przez internet: jedna osoba mówi, reszta słucha.",
     "More":
         "Więcej",
-    "Silence? Often nobody is at the computer. Try in the evening.":
-        "Cisza? Bywa, że nikogo nie ma przy komputerze. Spróbuj wieczorem.",
     "Room: {room}":
         "Pokój: {room}",
     "TALKING":
@@ -1477,4 +1476,193 @@ CATALOG: dict[str, str] = {
         "Nowa wersja {number}: pobierz",
     "Opens the download page in your browser":
         "Otwiera stronę pobierania w przeglądarce",
+    # v0.0.13: world radio, a list of stations
+    "Voice of Turkey":
+        "Głos Turcji",
+    "Radio Romania International":
+        "Radio Rumunia",
+    "China Radio International":
+        "Chińskie Radio Międzynarodowe",
+    "in Turkish":
+        "po turecku",
+    "in Romanian":
+        "po rumuńsku",
+    "in German and English":
+        "po niemiecku i angielsku",
+    "On the air now":
+        "Teraz nadają",
+    "Later":
+        "Później",
+    "until {time}":
+        "do {time}",
+    "from {time}":
+        "od {time}",
+    "Stations from far away: hiss and fading are normal. If one is silent, try another.":
+        "To stacje z daleka: szum i falowanie głosu są normalne. Jeśli jednej nie słychać, spróbuj innej.",
+    "Nothing from the list is on the air at this hour.":
+        "O tej godzinie nic z listy nie nadaje.",
+    "The station list was made for the winter of 2026/27 and is out of date. A newer version of the app may have a new one.":
+        "Lista stacji była na zimę 2026/27 i jest już nieaktualna. Nowsza wersja aplikacji może mieć nową.",
+    "Look for stations yourself":
+        "Poszukaj stacji samodzielnie",
+    "Opens the spectrum. Every bright line is a station: click it to hear it.":
+        "Otwiera widmo. Każda jasna linia to stacja: kliknij ją, żeby posłuchać.",
+    "{station}, {language}. Weak or silent? Try another station.":
+        "{station}, {language}. Słabo słychać albo cisza? Spróbuj innej stacji.",
+    "Stations from far away that are on the air now, played by the nearest short-wave receiver with a free place":
+        "Stacje z daleka, które teraz nadają. Gra je najbliższy odbiornik fal krótkich z wolnym miejscem",
+    "Channels: port regulations of the maritime offices in Gdynia (2024) and Szczecin (2023). Some ports share a channel, so a voice can come from another port or a ship. Elsewhere: the marine channels that are the same all over the world.":
+        "Kanały: przepisy portowe urzędów morskich w Gdyni (2024) i Szczecinie (2023). Niektóre porty mają ten sam kanał, więc głos może pochodzić z innego portu albo ze statku. Poza Polską: kanały morskie takie same na całym świecie.",
+    "Channels R1–R7 are the same in all of Poland. Which line uses which comes from a hobbyist list of 2011 and may be out of date. Lines with digital GSM-R cannot be heard. In the USA and Canada all railways share the channels 160.215–161.565 MHz.":
+        "Kanały R1–R7 są takie same w całej Polsce. Przypisanie linii do kanałów pochodzi z listy hobbystów z 2011 roku i może być nieaktualne. Linii z cyfrowym GSM-R nie da się słuchać. W USA i Kanadzie cała kolej ma wspólne kanały 160,215–161,565 MHz.",
+    "Ukrainian Radio":
+        "Ukraińskie Radio",
+    "in Ukrainian":
+        "po ukraińsku",
+    "Ships between themselves":
+        "Statki między sobą",
+    "Port and ships":
+        "Port i statki",
+    "Bridge to bridge":
+        "Z mostka na mostek",
+    "Listen: {place}":
+        "Słuchaj: {place}",
+    "Conversations in English":
+        "Rozmowy po angielsku",
+    "Open servers: anyone may join.":
+        "Otwarte serwery, każdy może wejść.",
+    "Radio people":
+        "Ludzie od radia",
+    "Radio amateurs and walkie-talkie fans.":
+        "Krótkofalowcy i fani krótkofalówek.",
+    "Other languages":
+        "Inne języki",
+    "Polish, German and other servers.":
+        "Serwery polskie, niemieckie i inne.",
+    "language: {name}":
+        "język: {name}",
+    "Schedule: {source}. Whether a station can be heard depends on the hour and the weather in space.":
+        "Rozkład: {source}. To, czy stację słychać, zależy od pory dnia i pogody w kosmosie.",
+    "The place whose radio you want to hear: your own, or any city in the world":
+        "Miejsce, którego radia chcesz słuchać: Twoje albo dowolne miasto na świecie",
+    "any city in the world (Enter)":
+        "dowolne miasto na świecie (Enter)",
+    "digital here, cannot be heard":
+        "tu cyfrowa, nie da się jej słuchać",
+    "no railway receiver known here":
+        "nie znam tu odbiornika kolei",
+    "Below: places in other countries where trains can be heard.":
+        "Niżej: miejsca w innych krajach, gdzie słychać pociągi.",
+
+    # the user's own USB receiver
+    'Linux Waves: check of your own USB receiver. It only listens; nothing is recorded or sent.':
+        'Linux Waves: sprawdzenie Twojego odbiornika USB. Program tylko słucha, niczego nie nagrywa ani nie wysyła.',
+    'No RTL-SDR receiver is plugged in. Plug it straight into the computer, not through a hub.':
+        'Nie widać odbiornika RTL-SDR. Włóż go prosto do komputera, nie przez rozdzielacz USB.',
+    'The driver library is installed.':
+        'Biblioteka sterownika jest zainstalowana.',
+    'The Python library NumPy is missing (package python3-numpy).':
+        'Brakuje biblioteki NumPy (pakiet python3-numpy).',
+    'This computer is too slow for it.':
+        'Ten komputer jest na to za wolny.',
+    'The receiver answers, but something above needs attention.':
+        'Odbiornik odpowiada, ale coś z powyższych wymaga poprawy.',
+    'It works. Open Linux Waves and press Listen.':
+        'Działa. Otwórz Linux Waves i naciśnij Słuchaj.',
+    'Some are lost on the way: try another USB port, without a hub.':
+        'Część ginie po drodze: spróbuj innego gniazda USB, bez rozdzielacza.',
+    'That is little: check that the antenna is screwed on, and put it by a window.':
+        'To mało: sprawdź, czy antena jest dokręcona, i postaw ją przy oknie.',
+    'Plugged in: {model}, serial number {serial}, port {port}':
+        'Podłączony: {model}, numer seryjny {serial}, gniazdo {port}',
+    'Opened. Tuner {tuner}, {lo:.1f}–{hi:.0f} MHz':
+        'Otwarty. Tuner {tuner}, {lo:.1f}–{hi:.0f} MHz',
+    'Samples arrive at {share:.0f}% of the full speed':
+        'Próbki docierają z {share:.0f}% pełnej prędkości',
+    'FM broadcast: the strongest at {mhz:.1f} MHz, {db:.0f} dB above the noise':
+        'Zwykłe radio FM: najsilniejsza stacja {mhz:.1f} MHz, {db:.0f} dB ponad szum',
+    'The computer needs at most {load:.0f}% of one processor core for it.':
+        'Komputer potrzebuje na to najwyżej {load:.0f}% jednego rdzenia procesora.',
+    '{service}: something at {mhz:.3f} MHz, {db:.0f} dB above the noise':
+        '{service}: coś słychać na {mhz:.3f} MHz, {db:.0f} dB ponad szum',
+    '{service}: quiet now (noise {noise:.0f} dB). That is normal: calls are short.':
+        '{service}: teraz cisza (szum {noise:.0f} dB). To normalne, rozmowy są krótkie.',
+    'My antenna':
+        'Moja antena',
+    'my antenna':
+        'moja antena',
+    'MY ANTENNA':
+        'MOJA ANTENA',
+    'The USB receiver could not be started. Unplug it, plug it in again and try once more.':
+        'Nie udało się uruchomić odbiornika USB. Wyjmij go, włóż ponownie i spróbuj jeszcze raz.',
+    'The USB receiver is not plugged in.':
+        'Odbiornik USB nie jest podłączony.',
+    'Another program is using the USB receiver. Close it and try again.':
+        'Odbiornika USB używa inny program. Zamknij go i spróbuj ponownie.',
+    'The system does not let you use the USB receiver. Unplug it and plug it in again. If that does not help, your account must belong to the group plugdev.':
+        'System nie pozwala użyć odbiornika USB. Wyjmij go i włóż ponownie. Jeśli to nie pomoże, Twoje konto musi należeć do grupy plugdev.',
+    'The USB receiver answers, but its tuner is not recognised. Unplug it and plug it in again.':
+        'Odbiornik USB odpowiada, ale nie udało się rozpoznać jego tunera. Wyjmij go i włóż ponownie.',
+    'The USB receiver was unplugged or stopped answering. Plug it in again and press Listen.':
+        'Odbiornik USB został wyjęty albo przestał odpowiadać. Włóż go ponownie i naciśnij Słuchaj.',
+    'Starting your USB receiver…':
+        'Uruchamiam Twój odbiornik USB…',
+    'Your USB receiver cannot tune to {mhz:.3f} MHz. It covers {lo:.1f}–{hi:.0f} MHz.':
+        'Twój odbiornik USB nie odbiera na {mhz:.3f} MHz. Jego zakres to {lo:.1f}–{hi:.0f} MHz.',
+    'Receiving from your own antenna':
+        'Odbiór z Twojej anteny',
+    'The driver library of the USB receiver is missing. Install it in a terminal: {command}. Then unplug the receiver and plug it in again.':
+        'Brakuje biblioteki sterownika odbiornika USB. Zainstaluj ją w terminalu: {command}. Potem wyjmij odbiornik i włóż go ponownie.',
+    'Other place…':
+        'Inne miejsce…',
+    'On: listen with your own antenna. Off: receivers on the internet.':
+        'Włączone: słuchasz z własnej anteny. Wyłączone: z odbiorników w internecie.',
+    'Listen with my own antenna':
+        'Słuchaj z własnej anteny',
+    'Copy the command':
+        'Skopiuj polecenie',
+    'USB receiver found: {model}. Where does its antenna stand? It hears only its own surroundings.':
+        'Jest odbiornik USB: {model}. Gdzie stoi jego antena? Słyszy tylko swoją okolicę.',
+    'Here: {place}':
+        'Tutaj: {place}',
+    'Back to: {place}':
+        'Wróć do: {place}',
+    'The chosen place ({near}) is out of reach of my antenna ({place}). The cards use receivers on the internet.':
+        'Wybrane miejsce ({near}) jest poza zasięgiem mojej anteny ({place}). Karty korzystają z odbiorników w internecie.',
+    'My antenna: {place} • {model}. It needs no internet, and nobody can take it.':
+        'Moja antena: {place} • {model}. Działa bez internetu i nikt jej nie zajmie.',
+    'My antenna ({model}) is off. The cards use receivers on the internet.':
+        'Moja antena ({model}) jest wyłączona. Karty korzystają z odbiorników w internecie.',
+    'Frequency correction (ppm)':
+        'Poprawka częstotliwości (ppm)',
+    '0 for RTL-SDR Blog and Nooelec. Cheap receivers without a stable clock may need 20 to 80.':
+        '0 dla RTL-SDR Blog i Nooelec. Tanie odbiorniki bez stabilnego zegara mogą wymagać od 20 do 80.',
+    'My antenna (USB receiver)':
+        'Moja antena (odbiornik USB)',
+    'A small RTL-SDR receiver in a USB port of this computer. It plays railway, ports and airports around you without the internet. It only receives.':
+        'Mały odbiornik RTL-SDR w gnieździe USB tego komputera. Odbiera kolej, porty i lotniska z Twojej okolicy bez internetu. Tylko odbiera, niczego nie nadaje.',
+    'Where the antenna stands (city)':
+        'Gdzie stoi antena (miasto)',
+    'Gain':
+        'Wzmocnienie',
+    'Automatic is right for most antennas. Strong local stations in every channel: choose a lower one.':
+        'Automatyczne pasuje do większości anten. Jeśli na każdym kanale słychać silne lokalne stacje, wybierz mniejsze.',
+    'Real sound from your own USB receiver, computed on this computer. Nothing is sent or recorded.':
+        'Prawdziwy dźwięk z Twojego odbiornika USB, liczony na tym komputerze. Nic nie jest wysyłane ani nagrywane.',
+    'Receiver':
+        'Odbiornik',
+    'Automatic':
+        'Automatyczne',
+    'None is plugged in. The internet receivers need nothing.':
+        'Żaden nie jest podłączony. Odbiorniki w internecie niczego nie wymagają.',
+    'your USB receiver: no internet, no queue':
+        'Twój odbiornik USB: bez internetu i bez kolejki',
+    'Spectrum of what your own USB receiver hears now.':
+        'Widmo tego, co teraz słyszy Twój odbiornik USB.',
+    'REAL SPECTRUM · MY ANTENNA':
+        'PRAWDZIWE WIDMO · MOJA ANTENA',
+    'RX • MY ANTENNA':
+        'RX • MOJA ANTENA',
+    'My antenna: {mhz:.4f} MHz {mode}':
+        'Moja antena: {mhz:.4f} MHz {mode}',
 }

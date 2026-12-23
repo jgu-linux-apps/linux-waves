@@ -19,6 +19,7 @@ from modules.world_ptt import catalog  # noqa: E402
 from modules.world_ptt.servers import parse_address  # noqa: E402
 
 from .channels_panel import flag_emoji  # noqa: E402
+from .talk_view import speaks_polish  # noqa: E402
 
 if TYPE_CHECKING:
     from app.context import AppContext
@@ -164,6 +165,7 @@ class ServerFinder(Adw.Dialog):
         self.poland = Gtk.ToggleButton(label=f"{flag_emoji('PL')}  {_('Poland')}", css_classes=["lw-pl-quick"],
                                        tooltip_text=_("Show only Polish servers"))
         self.poland.connect("toggled", self._poland_toggled)
+        self.poland.set_visible(speaks_polish())
         bar.append(self.poland)
         self._countries = [""] + catalog.countries(servers)
         self.country = Gtk.DropDown.new_from_strings(

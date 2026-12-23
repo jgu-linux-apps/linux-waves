@@ -1,4 +1,5 @@
-"""Polish ports and their marine VHF working channels (v0.0.8). FM, listening only.
+"""Ports and marine VHF (v0.0.8). FM, listening only. Polish ports with their working channels; elsewhere the towns with a
+receiver near the coast and the channels that are the same everywhere (world.py).
 
 Sources (checked 2026-12-21):
  - Gdańsk, Gdynia, Elbląg, Nowy Świat, Władysławowo, Hel, Jastarnia, Ustka, Łeba: port regulations of the Maritime
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 from core.i18n import N_
 
+from . import world
 from .airfields import AirChannel, Airfield
 from .listen import distance_km
 
@@ -55,8 +57,11 @@ PORTS: tuple[Airfield, ...] = (
 
 
 def ports_near(lat: float, lon: float, limit: int = 12) -> list[tuple[float, Airfield]]:
-    rows = ((distance_km(lat, lon, p.lat, p.lon), p) for p in PORTS)
-    return sorted((x for x in rows if x[0] <= NEAR_KM), key=lambda x: x[0])[:limit]
+    rows = [(distance_km(lat, lon, p.lat, p.lon), p) for p in PORTS]
+    rows = [x for x in rows if x[0] <= NEAR_KM]
+    rows += [(km, f) for km, f in world.places_near(lat, lon, "sea", world.MARINE)
+             if all(distance_km(f.lat, f.lon, p.lat, p.lon) > RECEIVER_KM for p in PORTS)]
+    return sorted(rows, key=lambda x: x[0])[:limit]
 
 
 def is_voice(hz: float, name: str = "") -> bool:

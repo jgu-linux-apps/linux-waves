@@ -18,13 +18,18 @@ from gi.repository import GLib, Gtk  # noqa: E402
 
 from core.i18n import N_, _  # noqa: E402
 from core.models import ReceiverState, ReceiverStatus  # noqa: E402
+from modules.world_sdr import railways  # noqa: E402
 from modules.world_sdr.airfields import Airfield  # noqa: E402
+from modules.world_sdr.languages import country_at  # noqa: E402
 from modules.world_sdr.listen import BY_ID, distance_km  # noqa: E402
 from modules.world_sdr.seats import FREE, FULL, SILENT  # noqa: E402
+from modules.world_sdr.shortwave import Programme  # noqa: E402
 
+from .antenna_bar import AntennaBar  # noqa: E402
 from .cards import BAD, GOOD, OFF, SceneCard, big_tile, set_side  # noqa: E402
 from .place_button import PlaceButton  # noqa: E402
 from .seat_watch import SeatWatch  # noqa: E402
+from .world_dialog import WorldDialog, for_place, language_text  # noqa: E402
 
 if TYPE_CHECKING:
     from app.context import AppContext
@@ -37,8 +42,9 @@ CARDS = (("rail", N_("Railway"), N_("Train drivers and dispatchers. Short calls 
 SIDE = {FREE: (N_("free"), "lw-ok"), FULL: (N_("taken"), ""), SILENT: (N_("no answer"), "")}
 LOOK_S = 60                  # how often the page looks whether an answer has become too old
 WORLD_TRIES = 5
+OTHERS = 6                   # other cities with a free receiver that a card offers
 SOON_S = 45.0                # a receiver that gives up this soon after a click was not a real answer to it
-DAY, NIGHT = (9500.0, "31 m"), (6070.0, "49 m")     # broadcast bands of the receiver panel that carry far by day, by night
+DAY, NIGHT = (9500.0, "31 m"), (6050.0, "49 m")     # broadcast bands of the receiver panel that carry far by day, by night
 
 
 class Card(SceneCard):
@@ -53,18 +59,21 @@ class Card(SceneCard):
         self._key: tuple | None = None
         self._action: Callable[[], None] = lambda: None
         self.play_btn.connect("clicked", lambda _b: self._action())
-        self.list.connect("row-activated", lambda _l, row: home.play(cat_id, row.field))
+        self.list.connect("row-activated", lambda _l, row: home.play(cat_id, row.field) if row.field is not None else
+                          home.play_far(cat_id, row.receiver))
         foot = Gtk.Box(spacing=4)
         self.more = Gtk.Button(label=_("All channels and receivers…"), css_classes=["flat", "lw-more"],
                                halign=Gtk.Align.START, hexpand=True)
         self.more.connect("clicked", lambda _b: home.on_details(cat_id))
         foot.append(self.more)
-        self.wait_btn = Gtk.Button(label=_("Wait for a place"), css_classes=["flat", "lw-more"], visible=False,
-                                   tooltip_text=_("Asks the receivers near you once a minute and plays when one has a free "
-                                                  "place"))
-        self.wait_btn.connect("clicked", lambda _b: home.watch.wait(cat_id))
-        foot.append(self.wait_btn)
         self.append(foot)
+        # the large button is about the chosen city; free receivers elsewhere are only an option below it
+        self.others = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["lw-list"])
+        self.others.connect("row-activated", self._other_chosen)
+        self._other_key: tuple = ()
+        self.other_btn = Gtk.MenuButton(popover=Gtk.Popover(child=self.others), css_classes=["flat", "lw-more"],
+                                        halign=Gtk.Align.CENTER, visible=False)
+        self.insert_child_after(self.other_btn, self.play_btn)
 
     def refresh(self) -> None:
         self._refresh_rows()
@@ -77,31 +86,38 @@ class Card(SceneCard):
         known = home.ctx.directory is not None
         fields = [f for _km, f in s.fields()]
         can_play = any(not f.note and f.channels and (not known or s.best(f) is not None) for f in fields)
-        self.wait_btn.set_visible(False)
+        offer = s.offer()
+        self._set_others(offer.others if offer.state in (FULL, SILENT) and not s._listening() else ())
         if home.watch.waiting == self.cat_id:
             self.set_state(BAD, _("waiting for a free place"), detail=_("Asking once a minute. It will play as soon as "
                                                                         "somebody leaves."))
             self._set_action(_("Stop waiting"), home.stop_waiting, quiet=True)
             return
-        offer = s.offer()
         play = lambda: home.play(self.cat_id)     # noqa: E731
         if s._listening():
             self.set_state(GOOD, _("playing"), detail=s.name_at(home.ctx.receiver_state))
             self._set_action(_("Listen"), play)
+        elif offer.state == FREE and offer.receiver.info.kind == "usb":
+            self.set_state(GOOD, _("my antenna"), offer.receiver.info.location, self.about)
+            self._set_action(_("Listen"), play)
         elif offer.state == FREE:
-            where, start, km = self._place(offer.receiver)
+            where, _start, km = self._place(offer.receiver)
             far = km is not None and km >= 30
             self.set_state(GOOD, _("free"), where, _("The receiver is {km} km away: you hear what is going on there.").format(
                 km=round(km)) if far else self.about)
-            self._set_action(_("Listen {from_where}").format(from_where=start) if far and start else _("Listen"), play)
-        elif offer.far is not None:
-            where, start, km = self._place(offer.far)
-            word = {FULL: _("full"), SILENT: _("no answer")}.get(offer.state, _("no receiver near you"))
-            self.set_state(BAD if offer.state == FULL else OFF, word, self._place(offer.receiver)[0],
-                           _("There is a free receiver {where}, {km} km away").format(where=where, km=round(km or 0)))
-            self._set_action(_("Listen {from_where}").format(from_where=start) if start else _("Listen"),
-                             lambda r=offer.far: home.play_far(self.cat_id, r))
-            self.wait_btn.set_visible(bool(offer.waiting_for))
+            self._set_action(s.listen_label(offer.receiver) if far else _("Listen"), play)
+        elif offer.far is not None and self.cat_id == "rail" and not fields:
+            # not "the nearest receiver": trains of this country cannot be heard at all, these are trains elsewhere
+            here, _name = home.listen.home()
+            digital = here is not None and country_at(*here) in railways.DIGITAL_COUNTRIES
+            self.set_state(OFF, _("digital here, cannot be heard") if digital else _("no railway receiver known here"),
+                           detail=_("Below: places in other countries where trains can be heard."))
+            self._set_action(s.listen_label(offer.far), lambda r=offer.far: home.play_far(self.cat_id, r), quiet=True)
+        elif offer.far is not None and offer.state not in (FULL, SILENT):
+            where, _start, km = self._place(offer.far)
+            self.set_state(OFF, _("no receiver near you"), detail=_("There is a free receiver {where}, {km} km away").format(
+                where=where, km=round(km or 0)))
+            self._set_action(s.listen_label(offer.far), lambda r=offer.far: home.play_far(self.cat_id, r), quiet=True)
         elif offer.state == FULL:
             n = len(offer.waiting_for)
             places = offer.receiver.info.users_max or getattr(s.bar._info(offer.receiver), "users_max", 0)
@@ -109,24 +125,54 @@ class Card(SceneCard):
                            _("All {n} receivers near you are taken").format(n=n) if n > 1 else
                            _("The only receiver near you; places: {n}").format(n=places) if places else
                            _("It is the only receiver near you"))
-            self._set_action(_("Play when a place is free"), lambda: home.watch.wait(self.cat_id), quiet=True)
+            self._set_action(_("Wait for a place"), lambda: home.watch.wait(self.cat_id),
+                             tip=_("Asks the receivers near you once a minute and plays when one has a free place"))
         elif can_play:
             if offer.state == SILENT:
-                self.set_state(OFF, _("no answer"), self._place(offer.receiver)[0], _("The receiver may be switched off now"))
+                self.set_state(OFF, _("no answer"), self._place(offer.receiver)[0],
+                               _("Check that your USB receiver is plugged in") if offer.receiver.info.kind == "usb" else
+                               _("The receiver may be switched off now"))
             else:
                 far = next((x for f in fields if known and (x := s.heard_from(f))), None)
                 self.set_state("", "", detail=_("The receiver stands near {town}, {km} km away: you hear the trains there.")
                                .format(town=far[1], km=round(far[0])) if far else
                                _("Checking where there is a free place…") if home.watch.busy else self.about)
-            self._set_action(_("Listen"), play)
+            self._set_action(_("Try again") if offer.state == SILENT else _("Listen"), play)
         else:
             self.set_state(OFF, _("no receiver near you"), detail=s.no_receiver()) if fields else \
                 self.set_state("", "", detail=_("No list for this place yet. Receivers near you may still have it."))
             self._set_action(_("Find receivers"), lambda: home.on_finder(self.cat_id))
 
-    def _set_action(self, label: str, action: Callable[[], None], quiet: bool = False) -> None:
+    def _set_action(self, label: str, action: Callable[[], None], quiet: bool = False, tip: str = "") -> None:
         self._action = action
         self.set_button(label, quiet)
+        self.play_btn.set_tooltip_text(tip or None)
+
+    def _set_others(self, receivers: tuple) -> None:
+        places: dict[str, tuple] = {}                    # one receiver, the nearest, for each city
+        for r in receivers:
+            name, _start, km = self._place(r)
+            town = railways.town_near(r.info.lat, r.info.lon) if km is not None else ""
+            places.setdefault(town or name.strip("()") or r.info.name, (r, km))
+        shown = list(places.items())[:OTHERS]
+        self.other_btn.set_visible(bool(shown))
+        key = tuple((name, r.address) for name, (r, _km) in shown)
+        if key == self._other_key:
+            return                                       # an open menu is not rebuilt under the pointer
+        self._other_key = key
+        self.other_btn.set_label(_("Elsewhere, free now ({n})").format(n=len(shown)))
+        while (row := self.others.get_row_at_index(0)) is not None:
+            self.others.remove(row)
+        for name, (r, km) in shown:
+            label = Gtk.Label(label=f"{name[:1].upper()}{name[1:]} • " + _("{km} km").format(km=round(km or 0)), xalign=0,
+                              margin_start=10, margin_end=10, margin_top=8, margin_bottom=8)
+            row = Gtk.ListBoxRow(child=label, tooltip_text=r.info.name)
+            row.receiver = r
+            self.others.append(row)
+
+    def _other_chosen(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
+        self.other_btn.popdown()
+        self.home.play_far(self.cat_id, row.receiver)
 
     def _place(self, r) -> tuple[str, str, float | None]:
         """('in Krosno', 'from Krosno', km from the user)"""
@@ -144,8 +190,14 @@ class Card(SceneCard):
         self._side = {}
         for _km, f in rows:
             word, css = SIDE.get(s.place_state(f) if known and playable[f.ident] else "", ("", ""))
+            if (own := s.own(f)) is not None and s.seat(own) == FREE and f.channels:
+                word, css = N_("my antenna"), "lw-ok"
             self._side[f.ident] = (_(word) if word else "" if playable[f.ident] or f.note else _("no receiver"), css)
-        key = (tuple(playable.items()), self.home.place.get_label())
+        elsewhere = [] if rows else s.hinted()           # nothing here: the nearest places that can be heard
+        for r in elsewhere:
+            word, css = SIDE.get(s.seat(r), ("", ""))
+            self._side[r.address] = (_(word) if word else "", css)
+        key = (tuple(playable.items()), tuple(r.address for r in elsewhere), self.home.place.get_label())
         if key == self._key:
             return
         self._key, self._rows = key, {}
@@ -155,6 +207,12 @@ class Card(SceneCard):
             tip = s.no_receiver(f) if not ok and not f.note else f"{name} • " + _("{km} km").format(km=f"{km:.0f}")
             row = self._rows[f.ident] = self.add_row(name, note=_(f.note) if f.note else "", active=ok, tip=tip)
             row.field = f
+        for r in elsewhere:
+            name, _start, km = self._place(r)
+            name = name.strip("()") or r.info.name
+            row = self._rows[r.address] = self.add_row(name[:1].upper() + name[1:], tip=f"{r.info.name} • " +
+                                                       _("{km} km").format(km=f"{km or 0:.0f}"))
+            row.field, row.receiver = None, r
 
     def mark(self) -> None:
         """Which places are being talked on or listened to; called several times a second."""
@@ -176,6 +234,7 @@ class HomeView(Gtk.Box):
         self._auto = ""                               # played by itself after waiting: full again means wait again
         self._world: list = []                        # short-wave receivers still to try
         self._world_at: tuple[str, float] = ("", 0.0)      # the one tried now, and since when
+        self._wanted: tuple[float, str] = (NIGHT[0], "")   # what to tune it to, and what to say then
         self._auto_at = 0.0
         self._timer = 0
         self.watch = SeatWatch(ctx, listen, self.refresh, self._place_is_free)
@@ -187,6 +246,8 @@ class HomeView(Gtk.Box):
         self.place = PlaceButton(ctx, listen.set_place)
         top.append(self.place)
         self.append(top)
+        self.antenna = AntennaBar(ctx, listen)
+        self.append(self.antenna)
         cards = Gtk.Box(spacing=12, homogeneous=True, vexpand=True)
         self.cards = {cid: Card(self, cid, _(title), _(about)) for cid, title, about in CARDS}
         for card in self.cards.values():
@@ -208,9 +269,9 @@ class HomeView(Gtk.Box):
                             lambda: on_details("ham"), _(BY_ID["ham"].about)),
             "pmr": big_tile(BY_ID["pmr"].icon, _("CB and PMR"), _("Drivers and walkie-talkies"),
                             lambda: on_details("pmr"), _(BY_ID["pmr"].about)),
-            "world": big_tile("lw-globe-symbolic", _("World radio"), _("Stations on short wave"), self.play_world,
-                              _("Connects to the nearest short-wave receiver with a free place. Then click a bright line on "
-                                "the spectrum to hear that station."))}
+            "world": big_tile("lw-globe-symbolic", _("World radio"), _("Stations on short wave"), self.open_world,
+                              _("Stations from far away that are on the air now, played by the nearest short-wave "
+                                "receiver with a free place"))}
         self.finder_btn = big_tile("system-search-symbolic", _("All receivers"), _("Search by city or name"),
                                    lambda: on_finder(""),
                                    _("Search the public receivers by name or city, or type an address"))
@@ -267,8 +328,18 @@ class HomeView(Gtk.Box):
                 self.watch.wait(self._auto)           # somebody was faster
 
     # ---------------------------------------------------------------- pages
+    def usb_changed(self) -> None:
+        """The user's own receiver was plugged in or out, or its settings changed."""
+        self.listen.usb_changed()
+        cat = self.watch.waiting
+        if cat and (own := self.listen.lists[cat].own()) is not None and self.listen.lists[cat].seat(own) == FREE:
+            self.watch.stop_waiting()                # the card promised to play as soon as there is a place
+            self._place_is_free(cat)
+        self.refresh()
+
     def refresh(self) -> None:
         self.place.refresh()
+        self.antenna.refresh()
         for card in self.cards.values():
             card.refresh()
 
@@ -299,20 +370,46 @@ class HomeView(Gtk.Box):
     def play(self, cat_id: str, field: Airfield | None = None) -> None:
         """Play a place, or (None) whatever is best near here, moving to whichever channel somebody talks on."""
         self.listen.cancel_search()                  # an older click must not start playing later
-        if self._with_list(lambda: self.play(cat_id, field)):
+        stations = self.listen.lists[cat_id]
+        own = stations.own(field)                    # needs no list and no internet
+        if own is not None and stations.seat(own) == SILENT \
+                and (stations.place_state(field) if field is not None else stations.offer().state) == SILENT:
+            self.listen.forget_antenna_trouble()     # "Try again", and nobody else can play this place
+        if own is not None and stations.seat(own) == FREE or self._with_list(lambda: self.play(cat_id, field)):
             self.listen.select(cat_id)               # its list also follows the voice and marks who talks
-            self.listen.lists[cat_id].play(field)
+            stations.play(field)
 
     def play_far(self, cat_id: str, r) -> None:
         self.listen.cancel_search()
         self.listen.select(cat_id)
         self.listen.lists[cat_id].play_far(r)
 
+    def open_world(self) -> None:
+        WorldDialog(self.play_station, self.play_world, rows=for_place(self.listen.home()[0])).present(self)
+
+    def play_station(self, p: Programme) -> None:
+        """One broadcast from the list: retune the short-wave receiver in use, or find one."""
+        st = self.ctx.receiver_state
+        note = _("{station}, {language}. Weak or silent? Try another station.").format(station=_(p.name), language=language_text(p))
+        if st.status is ReceiverStatus.CONNECTED and st.info is not None and st.info.kind == "kiwisdr":
+            self.listen.cancel_search()
+            self.listen.panel.set_tuning(p.khz, "AM")
+            self.listen.panel.note(note)
+        else:
+            self._find_short_wave(p.khz, note)
+
     def play_world(self) -> None:
-        """Short wave: the nearest KiwiSDR receivers with a free place, on a band that carries far at this hour."""
+        """A band that carries far at this hour, with the spectrum open."""
+        khz, band = DAY if 6 <= time.gmtime().tm_hour < 16 else NIGHT
+        self._find_short_wave(khz, _("Short wave, {band}. Click a bright line on the spectrum to hear that station.").format(
+            band=band), details=True)
+
+    def _find_short_wave(self, khz: float, note: str, details: bool = False) -> None:
+        """The nearest KiwiSDR receivers with a free place, one after another."""
         self.listen.cancel_search()
-        if not self._with_list(self.play_world):
+        if not self._with_list(lambda: self._find_short_wave(khz, note, details)):
             return
+        self._wanted = (khz, note)
         home, _place = self.listen.home()
         rows = [(distance_km(*home, r.info.lat, r.info.lon) if home and r.info.lat is not None and r.info.lon is not None
                  else math.inf, i, r) for i, r in enumerate(self.ctx.directory.receivers)
@@ -320,7 +417,8 @@ class HomeView(Gtk.Box):
         self._world = [r for _km, _i, r in sorted(rows, key=lambda x: x[:2])[:WORLD_TRIES]]
         if self._world:
             self._next_world(self._job)
-            self.on_details("ham")
+            if details:
+                self.on_details("ham")
         else:
             self.listen.panel.note(_("No short-wave receiver has a free place now. Try again in a moment."))
 
@@ -328,11 +426,10 @@ class HomeView(Gtk.Box):
         if job == self._job and self._world:
             r = self._world.pop(0)
             self._world_at = (self.listen.air._key(r.address), time.monotonic())
-            khz, band = DAY if 6 <= time.gmtime().tm_hour < 16 else NIGHT
+            khz, note = self._wanted
             self.listen.panel.set_tuning(khz, "AM", send=False)
             self.listen.panel.connect_to(r)
-            self.listen.panel.note(_("Short wave, {band}. Click a bright line on the spectrum to hear that station.").format(
-                band=band))
+            self.listen.panel.note(note)
         return GLib.SOURCE_REMOVE
 
     def cancel(self) -> None:

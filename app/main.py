@@ -29,7 +29,9 @@ from modules.world_sdr.checked import EXTRA, EXTRA_SOURCE  # noqa: E402
 from modules.world_sdr.receiverbook import (CombinedDirectoryService, ReceiverbookCache,  # noqa: E402
                                             ReceiverbookService)
 from modules.world_sdr.router import ReceiverRouter  # noqa: E402
+from modules.world_sdr.rtlsdr import plugged  # noqa: E402
 from modules.world_sdr.synthetic import SyntheticSDRBackend  # noqa: E402
+from modules.world_sdr.usb import UsbReceiver  # noqa: E402
 
 from .context import AppContext  # noqa: E402
 from .ptt_live import ECHO_PROBE, LivePTT  # noqa: E402
@@ -104,7 +106,9 @@ def build_context(paths: AppPaths) -> AppContext:
         # one backend for the WORLD SDR tab: KiwiSDR (0-30 MHz) or OpenWebRX (VHF/UHF), chosen per address
         kiwi = KiwiSDRReceiver(ctx.receiver_state_changed, ctx.playback, on_spectrum=ctx.receiver_spectrum)
         owrx = OpenWebRXReceiver(ctx.receiver_state_changed, ctx.playback, on_spectrum=ctx.receiver_spectrum)
-        ctx.receiver = ReceiverRouter(kiwi, owrx, directory=lambda: ctx.directory)
+        own = UsbReceiver(ctx.receiver_state_changed, ctx.playback, ctx.usb_options, on_spectrum=ctx.receiver_spectrum)
+        ctx.receiver = ReceiverRouter(kiwi, owrx, directory=lambda: ctx.directory, own=own)
+        ctx.usb_scan = plugged
         ctx.receiver.spectrum_enabled = ctx.settings.analyzer_enabled
     ctx.directory_service = CombinedDirectoryService(
         DirectoryService(DirectoryCache(paths.directory_cache)),
@@ -193,4 +197,9 @@ def store_language(paths: AppPaths) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    return LinuxWavesApp().run(argv if argv is not None else sys.argv)
+    args = argv if argv is not None else sys.argv
+    if "--usb-check" in args:                # in a terminal, without a window
+        from .usb_check import main as usb_check
+        set_language(store_language(AppPaths.default()))
+        return usb_check()
+    return LinuxWavesApp().run(args)

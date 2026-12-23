@@ -155,10 +155,12 @@ def airports() -> tuple[Place, ...]:
 @lru_cache(maxsize=1)
 def _cities() -> tuple[tuple[Place, tuple[str, ...]], ...]:
     """(place, all its names) for the names in cities.py; a place abroad is listed under each of its names."""
-    from .cities import ABROAD, ENGLISH, POLISH
+    from .cities import ABROAD, ENGLISH, POLISH, WORLD
     out = []
     for name, (lat, lon) in POLISH.items():
         out.append((Place(name, "Polska, PL", lat, lon), (name, ENGLISH[name]) if name in ENGLISH else (name,)))
+    for country, lat, lon, names in WORLD:
+        out.extend((Place(n, country, lat, lon), names) for n in names)
     codes = {p.iata: p for p in airports() if p.iata}
     for code, names in ABROAD.items():
         if (p := codes.get(code)) is not None:

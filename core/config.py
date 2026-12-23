@@ -36,6 +36,13 @@ class Settings:
     home_lon: float | None = None
     listen_notice_ack: bool = False  # v0.0.6: user read the note on listening to non-public radio (OpenWebRX)
     air_follow: bool = True          # v0.0.8: airports: hop to the frequency somebody is talking on
+    antenna_place: str = ""          # the user's own USB receiver: where its antenna stands (not the place under "Near")
+    antenna_lat: float | None = None
+    antenna_lon: float | None = None
+    usb_use: bool = True             # play from it where it stands; off: only receivers on the internet
+    usb_device: int = 0              # which one, when several are plugged in
+    usb_gain: int = -1               # tenths of dB, -1: automatic
+    usb_ppm: int = 0                 # frequency correction, parts per million
     sdr_advanced: bool = False       # v0.0.6: manual receiver controls unfolded
     tune_step_hz: int = 1000         # v0.0.6: tuning dial step
     scan_sensitivity: str = "medium"  # v0.0.6: scan stops at a signal this far above the noise (low/medium/high)
@@ -76,17 +83,13 @@ class Settings:
             self.sdr_list_height = max(0, min(4000, int(self.sdr_list_height)))
         except (TypeError, ValueError):
             self.sdr_list_height = 0
-        try:
-            lat, lon = float(self.home_lat), float(self.home_lon)          # type: ignore[arg-type]
-            ok = -90 <= lat <= 90 and -180 <= lon <= 180
-        except (TypeError, ValueError):
-            ok = False
-        if ok:
-            self.home_lat, self.home_lon = lat, lon
-            self.home_place = str(self.home_place or "").replace("\n", " ").strip()[:80]
-        else:
-            self.home_lat = self.home_lon = None
-            self.home_place = ""
+        self._sanitize_place("home")
+        self._sanitize_place("antenna")
+        for name, lo, hi, default in (("usb_device", 0, 31, 0), ("usb_gain", -1, 600, -1), ("usb_ppm", -200, 200, 0)):
+            try:
+                setattr(self, name, max(lo, min(hi, int(getattr(self, name)))))
+            except (TypeError, ValueError):
+                setattr(self, name, default)
         for name, limit in (("frn_email", 120), ("frn_callsign", 20), ("frn_name", 40), ("frn_country", 60),
                             ("frn_city", 80)):
             setattr(self, name, str(getattr(self, name) or "").replace("\n", " ").strip()[:limit])
@@ -112,6 +115,17 @@ class Settings:
         self.window_width = max(1000, min(8000, int(self.window_width)))
         self.window_height = max(640, min(5000, int(self.window_height)))
         return self
+
+    def _sanitize_place(self, which: str) -> None:
+        """home_place/lat/lon or antenna_place/lat/lon: all three, or none."""
+        try:
+            lat, lon = float(getattr(self, f"{which}_lat")), float(getattr(self, f"{which}_lon"))
+            ok = -90 <= lat <= 90 and -180 <= lon <= 180
+        except (TypeError, ValueError):
+            ok = False
+        name = str(getattr(self, f"{which}_place") or "").replace("\n", " ").strip()[:80]
+        for field_name, value in (("place", name if ok else ""), ("lat", lat if ok else None), ("lon", lon if ok else None)):
+            setattr(self, f"{which}_{field_name}", value)
 
 
 class SettingsStore:

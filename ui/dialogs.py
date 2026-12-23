@@ -7,7 +7,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from modules import updates  # noqa: E402
 from core.events import Topic  # noqa: E402
@@ -15,11 +15,17 @@ from core.i18n import N_, _  # noqa: E402
 from core.paths import AppPaths  # noqa: E402
 from core.version import APP_NAME, VERSION  # noqa: E402
 
+from modules.world_sdr.listen import search_places  # noqa: E402
+from modules.world_sdr.usb import explain  # noqa: E402
+
 from .theme import THEME_LABELS  # noqa: E402
 
 if TYPE_CHECKING:
     from app.context import AppContext
 
+# tuner R820T/R828D (RTL-SDR Blog V3 and V4, Nooelec), tenths of dB; the real steps are read when the receiver is used
+USUAL_GAINS = (0, 9, 14, 27, 37, 77, 87, 125, 144, 157, 166, 197, 207, 229, 254, 280, 297, 328, 338, 364, 372, 386, 402, 421,
+               434, 439, 445, 480, 496)
 LANGUAGE_LABELS = {"system": N_("System language"), "pl": "Polski", "en": "English"}
 
 
@@ -56,6 +62,8 @@ class PreferencesDialog(Adw.PreferencesDialog):
         net.add(self.map_row)
         page.add(net)
 
+        page.add(self._antenna_group())
+
         demo = Adw.PreferencesGroup(title=_("Demonstration content"))
         self.demo_row = Adw.SwitchRow(title=_("Show made-up channels and spectrum"), active=ctx.settings.demo_content,
                                       subtitle=_("The demo panel of the first versions: invented channels and people, "
@@ -91,6 +99,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
                                 subtitle=_("Real audio from the receiver you choose: from the public list "
                                            "(downloaded only when you open it) or by typing its address. "
                                            "While Listen is open, a few nearby receivers are asked whether they have a free place.")))
+        about.add(Adw.ActionRow(title=_("My antenna"),
+                                subtitle=_("Real sound from your own USB receiver, computed on this computer. Nothing is sent "
+                                           "or recorded.")))
         about.add(Adw.ActionRow(title=_("Talking (Mumble, FRN)"),
                                 subtitle=_("Real conversations on the voice server you choose, over the internet. "
                                            "The microphone is open only while you hold TALK.")))
@@ -99,6 +110,59 @@ class PreferencesDialog(Adw.PreferencesDialog):
                                            "on under “Demonstration content”, made-up map stations only without live data.")))
         page.add(about)
         self.add(page)
+
+    # ---------------------------------------------------------------- the user's own USB receiver
+    def _antenna_group(self) -> Adw.PreferencesGroup:
+        ctx, s = self.ctx, self.ctx.settings
+        g = Adw.PreferencesGroup(title=_("My antenna (USB receiver)"),
+                                 description=_("A small RTL-SDR receiver in a USB port of this computer. It plays railway, "
+                                               "ports and airports around you without the internet. It only receives."))
+        found = ctx.usb_devices
+        if len(found) > 1:
+            self.usb_row = Adw.ComboRow(title=_("Receiver"), model=Gtk.StringList.new(
+                [f"{i + 1}. {d.title} {d.serial}".strip() for i, d in enumerate(found)]))
+            self.usb_row.set_selected(min(s.usb_device, len(found) - 1))
+            self.usb_row.connect("notify::selected", lambda r, _p: self._usb_set("usb_device", r.get_selected()))
+        else:
+            self.usb_row = Adw.ActionRow(title=_("Receiver"), subtitle_lines=4, subtitle=GLib.markup_escape_text(
+                explain(ctx.usb_problem) if ctx.usb_problem else found[0].title if found else
+                _("None is plugged in. The internet receivers need nothing.")))
+        g.add(self.usb_row)
+        self.antenna_row = Adw.EntryRow(title=_("Where the antenna stands (city)"), text=s.antenna_place, show_apply_button=True)
+        self.antenna_row.connect("apply", self._antenna_place)
+        g.add(self.antenna_row)
+        steps = getattr(getattr(ctx.receiver, "own", None), "gains", ()) or USUAL_GAINS
+        self._gains = [-1, *steps]
+        self.gain_row = Adw.ComboRow(title=_("Gain"), subtitle=_("Automatic is right for most antennas. Strong local stations "
+                                                                "in every channel: choose a lower one."),
+                                     model=Gtk.StringList.new([_("Automatic"), *(f"{v / 10:.1f} dB" for v in steps)]))
+        self.gain_row.set_selected(min(range(len(self._gains)), key=lambda i: abs(self._gains[i] - s.usb_gain))
+                                   if s.usb_gain >= 0 else 0)
+        self.gain_row.connect("notify::selected", lambda r, _p: self._usb_set("usb_gain", self._gains[r.get_selected()]))
+        g.add(self.gain_row)
+        self.ppm_row = Adw.SpinRow.new_with_range(-200, 200, 1)
+        self.ppm_row.set_title(_("Frequency correction (ppm)"))
+        self.ppm_row.set_subtitle(_("0 for RTL-SDR Blog and Nooelec. Cheap receivers without a stable clock may need 20 to 80."))
+        self.ppm_row.set_value(s.usb_ppm)
+        self.ppm_row.connect("notify::value", lambda r, _p: self._usb_set("usb_ppm", int(r.get_value())))
+        g.add(self.ppm_row)
+        return g
+
+    def _usb_set(self, name: str, value: int) -> None:
+        if getattr(self.ctx.settings, name) != value:
+            setattr(self.ctx.settings, name, value)
+            self.ctx.usb_changed()
+
+    def _antenna_place(self, row: Adw.EntryRow) -> None:
+        found = search_places(row.get_text(), 1)
+        if found:
+            row.remove_css_class("error")
+            row.set_title(_("Where the antenna stands (city)"))
+            row.set_text(found[0].name)
+            self.ctx.set_antenna_place(found[0].name, found[0].lat, found[0].lon)
+        else:
+            row.add_css_class("error")
+            row.set_title(_("not found – try a bigger city nearby or an airport code (GDN)"))
 
     def _theme_changed(self, row: Adw.ComboRow, _p: object) -> None:
         idx = row.get_selected()

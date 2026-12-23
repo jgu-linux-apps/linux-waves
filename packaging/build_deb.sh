@@ -32,14 +32,19 @@ Section: hamradio
 Priority: optional
 Architecture: all
 Installed-Size: $SIZE
-Depends: python3 (>= 3.12), python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.6), librsvg2-common, python3-websockets (>= 13), gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, libopus0, libgsm1, gir1.2-secret-1
-Recommends: fonts-noto-color-emoji, gstreamer1.0-pipewire, gstreamer1.0-plugins-bad
+Depends: python3 (>= 3.12), python3-gi, python3-gi-cairo, python3-cairo, gir1.2-gtk-4.0, gir1.2-adw-1 (>= 1.6), librsvg2-common, python3-websockets (>= 13), gir1.2-gstreamer-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, libopus0, libgsm1, gir1.2-secret-1, python3-numpy
+Recommends: librtlsdr0, iso-codes, fonts-noto-color-emoji, gstreamer1.0-pipewire, gstreamer1.0-plugins-bad
 Maintainer: JGu <noreply@github.com>
 Homepage: https://github.com/jgu-linux-apps/linux-waves
 Description: Linux Waves - global radio communication and SDR platform
  Listen to railway, ports and airports near you through public receivers,
  talk with people on voice servers with push-to-talk, and see both on a
  map. With a spectrum analyzer and waterfall, in Aurora Dark and Light.
+ With your own RTL-SDR USB receiver it plays railway, ports and airports
+ around you without the internet.
+ Version 0.0.13 works around any city in the world, lists short-wave stations
+ that are on the air now, and supports an RTL-SDR USB receiver (not yet tried
+ on real hardware).
  Version 0.0.12 opens on Listen: cards for railway, ports and airports that
  say whether a receiver has a free place, railway lines of all Poland, a new
  Talk page, and a daily check for a newer release on GitHub.

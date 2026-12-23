@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.0.13 – 2026-12-24
+
+### Added
+- **Your own USB receiver** (RTL-SDR family, chip RTL2832U): when one is plugged in, the railway, ports and airports cards
+  play from *My antenna*, without the internet and without a queue. The app asks once where the antenna stands and uses it
+  only for places within 40 km of it. A switch on Listen goes back to receivers on the internet. Settings → *My antenna* has
+  gain and frequency correction. `linux-waves --usb-check` tests a receiver in a terminal. New dependency:
+  python3-numpy; librtlsdr0 is recommended, not required. **Not tried on a real receiver yet.**
+- The railway card says when trains cannot be heard in a country (digital in Great Britain, the Netherlands and Finland).
+- **Any city in the world** under *Near*: ports and ships work around about 60 receivers near coasts abroad (marine
+  channels are the same everywhere), railway also in the USA and Canada, airports as before everywhere. Where nothing
+  near has the band, the card offers the nearest known receivers elsewhere, with the place and the distance.
+- Ukrainian cities by their Polish, English and Ukrainian names, and the two public web receivers in Ukraine (they open in
+  a browser and hear only amateur bands).
+- World radio lists what is aimed at the chosen part of the world, first in languages you are likely to understand,
+  including Ukrainian Radio at night and the broadcasts in Polish.
+- Talk is sorted for people who do not speak Polish when neither the app nor the computer's clock is Polish.
+- **World radio** opens a list of short-wave stations that are on the air now, with the language and until when, and the
+  next ones. A click plays one; the next click changes the station on the same receiver. The bar names the station by the
+  schedule. The list is made from the EiBi schedule for the winter of 2026/27 and says so when it is out of date.
+
+### Changed
+- The large button of a card is always about the chosen city: *Listen*, *Wait for a place* when it is full, or *Try again*
+  when nobody answers. Free receivers in other cities are an option in a menu below it.
+
+### Fixed
+- A click in the spectrum takes the signal next to it, says at the pointer where it will tune, and then what is there:
+  a signal, only noise, or one that never stops (usually interference). Before, a click that landed beside a channel or
+  on interference looked as if nothing had happened, and a tooltip covered the signals.
+- Talk no longer advises "Try in the evening", which it also did in the evening.
+- *All channels and receivers…*: the list fills the window while nothing plays; half of it stayed empty.
+- When the receiver behind a large Listen button fails, the app goes on to the next place that has a free one.
+- *World radio* tuned to 6070 kHz in the evening, where receivers in Poland hear only noise at that time.
+
 ## 0.0.12 – 2026-12-23
 
 ### Changed

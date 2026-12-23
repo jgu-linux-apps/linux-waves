@@ -310,3 +310,6 @@ list.lw-talk-list > row { border-bottom: 1px solid @lw_border; border-radius: 0;
 button.lw-update { padding: 0 10px; min-height: 0; font-size: 13px; font-weight: 800; color: @lw_accent; background: none;
   border: none; box-shadow: none; }
 button.lw-update:hover { text-decoration-line: underline; }
+
+/* the user's own USB receiver, above the cards */
+.lw-antenna { padding: 8px 14px; }

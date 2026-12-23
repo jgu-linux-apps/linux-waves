@@ -334,7 +334,7 @@ class ReceiverPanel(Gtk.Box):
         self.find_btn.set_sensitive(not busy)
         parts = [st.message] if st.message else []
         if st.info is not None:
-            details = [x for x in (st.info.name, st.info.location) if x]
+            details = [x for x in (st.info.antenna if st.info.kind == "usb" else st.info.name, st.info.location) if x]
             # OpenWebRX tells how many listen only after connecting; until then 0 would read as "all free"
             if st.info.users_max and (st.info.kind != "openwebrx" or st.status is ReceiverStatus.CONNECTED):
                 details.append(_("users {n}/{m}").format(n=st.info.users, m=st.info.users_max))
@@ -368,9 +368,9 @@ class ReceiverPanel(Gtk.Box):
     def _update_kind(self, st: ReceiverState) -> None:
         kind = self._kind(st)
         live = st.status in (ReceiverStatus.CONNECTING, ReceiverStatus.CONNECTED)
-        self.title.set_label(_("OPENWEBRX RECEIVER") if kind == "openwebrx" and live else
+        self.title.set_label(_("MY ANTENNA") if kind == "usb" and live else _("OPENWEBRX RECEIVER") if kind == "openwebrx" and live else
                              _("KIWISDR RECEIVER") if kind == "kiwisdr" and live else _("WEB SDR RECEIVER"))
-        self.hf_bands.set_visible(kind != "openwebrx" or not live)
+        self.hf_bands.set_visible(kind not in ("openwebrx", "usb") or not live)
         modes = getattr(self.ctx.receiver, "modes", RECEIVER_MODES) if live else RECEIVER_MODES
         for m, b in self.mode_buttons.items():
             b.set_sensitive(m in modes)
@@ -402,7 +402,7 @@ class ReceiverPanel(Gtk.Box):
 
     def _maybe_listen_notice(self, st: ReceiverState) -> None:
         """Once: what the law allows when a VHF/UHF receiver lets you hear aircraft, ships, trains, services."""
-        if (self._notice_open or self.ctx.settings.listen_notice_ack or self._kind(st) != "openwebrx"
+        if (self._notice_open or self.ctx.settings.listen_notice_ack or self._kind(st) not in ("openwebrx", "usb")
                 or st.status is not ReceiverStatus.CONNECTED):
             return
         self._notice_open = True

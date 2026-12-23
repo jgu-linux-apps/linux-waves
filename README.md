@@ -5,6 +5,11 @@
 Listen to railway, ports and airports near you through public radio receivers, talk with people over the internet
 like with a walkie-talkie, and see the receivers and voice servers on a map.
 
+> **Version 0.0.13: any city in the world.** Set Gdańsk, London or Kyiv under *Near*, and the cards look for receivers
+> around it. **World radio** lists the short-wave stations that are on the air now, with their language. When a receiver
+> is full, the large button waits for a place. A click in the spectrum takes the signal next to it and says what is there.
+> Support for your own **RTL-SDR USB receiver** is new and was **not tried on real hardware yet**.
+>
 > **Version 0.0.12: Listen first.** The app opens on three cards with moving pictures, **Railway**, **Ports and
 > ships** and **Airports**, that say whether a receiver has a free place before you click, or wait for one for you. The
 > tabs are **Listen**, **Talk** and **Map**. One bar at the bottom shows what plays and why it may be silent. Railway
@@ -63,14 +68,45 @@ to the public OpenWebRX SP2SDK in Gdynia (on the band its owner set, levels in d
 
 *Not connected in these three: they show what can be picked near Gdańsk.*
 
+## New in v0.0.13: the whole world, short wave, USB
+
+- **Any city** under *Near*. Ports and ships work around about 60 receivers near coasts abroad, railway also in the USA
+  and Canada, airports everywhere. Where nothing near has the band, the card offers the nearest receivers elsewhere.
+- **World radio** lists short-wave stations on the air now, with the language and until when (EiBi schedule, winter
+  2026/27). A click plays one.
+- **Spectrum**: the label at the pointer shows where a click will tune; a click near a signal takes that signal. Then the
+  plot says whether there is a signal, only noise, or one that never stops, which is usually interference.
+- **Your own USB receiver**, below.
+
+## Your own USB receiver (new in v0.0.13, not tried on real hardware yet)
+
+A small **RTL-SDR** receiver (chip RTL2832U: RTL-SDR Blog V3 and V4, Nooelec and others) in a USB port plays railway,
+ports and airports around you **without the internet** and without other listeners. So far this was tested only with a
+simulated receiver.
+
+1. Plug it in. If the app says that the driver library is missing: `sudo /usr/bin/apt install librtlsdr0`, then unplug the
+   receiver and plug it in again. The package also sets the access rights (group `plugdev`) and takes the receiver over from
+   the kernel's TV driver by itself; nothing has to be blacklisted.
+2. `linux-waves --usb-check` in a terminal lists it, opens it and measures what the antenna hears.
+3. In **Listen**, say once where the antenna stands. The cards then show *my antenna*.
+
+- The antenna hears only its own surroundings, so it is offered for places within 40 km of it. For any other city under
+  *Near* the cards use receivers on the internet, as they do when you turn the switch off.
+- It hears 2 MHz at once: *Follow the voice* works inside this window, and any other channel moves the tuner without asking.
+- Settings → *My antenna*: gain, frequency correction (ppm), the antenna's place, and which receiver when there are several.
+- Levels are in dB relative to the receiver's full scale. It only receives; nothing is recorded or sent.
+- RTL-SDR Blog V4: support is in the source of the library 2.0.3 that Ubuntu 26.10 has, short wave included. V3 short wave
+  (direct sampling) is not supported.
+- One processor core is used at about 5-10 % (measured with synthetic samples).
+
 ## New in v0.0.12: Listen, Talk, Map
 
 - **Listen** opens first. Each card says whether a receiver nearby is **free** or **full**. Its large button starts
   playing and moves to the channel where somebody is talking; the list below plays just one place. Lines that are or may
   be digital are last, with a warning. *All channels and receivers…* opens the full list.
-- **Everything nearby is full?** The button then names a farther place (*Listen from Krosno*): you hear what goes on
-  there, not at home. Or let the app wait: *Play when a place is free* asks once a minute and starts by itself.
-- **Almost always works**: *Radio amateurs*, *CB and PMR*, *World radio* (stations on short wave), and *All receivers*,
+- **Everything nearby is full?** The large button becomes *Wait for a place*: the app asks once a minute and starts by
+  itself. Below it, *Elsewhere, free now* lists other cities; there you hear what goes on there, not at home.
+- **Almost always works**: *Radio amateurs*, *CB and PMR*, *World radio* (short-wave stations on the air now, with their language), and *All receivers*,
   the finder (the former FIND tab), also for a typed address.
 - **Moving pictures** are calm, and livelier where somebody talks. They stop with the system's animations setting.
 - **Now playing** along the bottom: the station, the sound level, volume, **Stop** or **Play again**, and one line that
@@ -125,9 +161,9 @@ to the public OpenWebRX SP2SDK in Gdynia (on the band its owner set, levels in d
 
 - **Airports**: civil and military airfields nearest to you, with tower, approach, information and ATIS
   frequencies (OurAirports, 10 800 airfields worldwide). Receivers are looked for within 120 km. AM.
-- **Ports** (Poland): marine channels of the harbour masters, vessel traffic services, sea rescue and channel 16,
+- **Ports** (Poland; elsewhere the channels common to the whole world, around receivers near a coast): marine channels of the harbour masters, vessel traffic services, sea rescue and channel 16,
   from the port regulations. Receivers within 60 km. FM. Some ports share a channel.
-- **Railway** (Poland): the analogue train channels R1–R7, and about 170 sections of line all over the country with
+- **Railway** (Poland; in the USA and Canada the shared railway channels): the analogue train channels R1–R7, and about 170 sections of line all over the country with
   their channel. The channels come from a hobbyist list of 2011, so some may have changed. Lines on digital **GSM-R**
   (Warsaw – Gdańsk, Warsaw – Poznań, Wrocław – Opole and others since December 2025 and March 2026) are marked: they
   cannot be heard. Only a few public receivers in Poland have the railway band (Gdynia, Marki near Warsaw, Krosno), and
@@ -334,10 +370,10 @@ No telemetry. Accounts only where a network needs one (FRN), and only your own.
 
 ## Install and remove
 
-Download `linux-waves_0.0.12_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
+Download `linux-waves_0.0.13_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
 
 ```bash
-sudo apt install ./linux-waves_0.0.12_all.deb
+sudo apt install ./linux-waves_0.0.13_all.deb
 ```
 
 ```bash
@@ -363,7 +399,7 @@ A saved FRN password stays in the GNOME keyring until you remove it: open **Pass
 ## Build the .deb
 
 ```bash
-packaging/build_deb.sh        # -> dist/linux-waves_0.0.12_all.deb
+packaging/build_deb.sh        # -> dist/linux-waves_0.0.13_all.deb
 ```
 
 ## Keyboard
