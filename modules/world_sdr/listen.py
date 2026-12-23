@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import math
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -151,12 +151,42 @@ def airports() -> tuple[Place, ...]:
     return tuple(out)
 
 
+@lru_cache(maxsize=1)
+def _cities() -> tuple[tuple[Place, tuple[str, ...]], ...]:
+    """(place, all its names) for the names in cities.py; a place abroad is listed under each of its names."""
+    from .cities import ABROAD, ENGLISH, POLISH
+    out = []
+    for name, (lat, lon) in POLISH.items():
+        out.append((Place(name, "Polska, PL", lat, lon), (name, ENGLISH[name]) if name in ENGLISH else (name,)))
+    codes = {p.iata: p for p in airports() if p.iata}
+    for code, names in ABROAD.items():
+        if (p := codes.get(code)) is not None:
+            out.extend((replace(p, name=n), names) for n in names)
+    return tuple(out)
+
+
+def exact_city(text: str) -> tuple[Place, tuple[str, ...]] | None:
+    """The city called exactly this ('Warszawa', 'warsaw', 'Gdansk') and the names it goes by, or None."""
+    t = _norm(text.strip())
+    if len(t) < 3:
+        return None
+    for place, names in _cities():
+        if _norm(place.name) == t or (place.name, t) == (names[0], _norm(names[-1])):
+            return place, names
+    return next(((p, (p.name,)) for p in airports() if _norm(p.name) == t), None)
+
+
 def search_places(text: str, limit: int = 8) -> list[Place]:
     """Cities and airports matching the text ('gdansk', 'Gdańsk', 'GDN', 'EPGD'); one row per city first."""
     t = _norm(text.strip())
     if len(t) < 2:
         return []
     exact, start, inside = [], [], []
+    for p, names in _cities():
+        if _norm(p.name) == t:
+            exact.append(p)
+        elif _norm(p.name).startswith(t) and len(t) >= 3:
+            start.append(p)
     for p in airports():
         city = _norm(p.name)
         codes = (p.iata.casefold(), p.icao.casefold())

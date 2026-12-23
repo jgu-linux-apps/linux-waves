@@ -66,7 +66,7 @@ class ListenBar(Gtk.Box):
         self.place_entry.connect("activate", lambda e: self.set_place(e.get_text()))
         pbox.append(self.place_entry)
         self.place_note = Gtk.Label(css_classes=["lw-label-dim"], xalign=0, wrap=True, max_width_chars=34,
-                                    label=_("A bigger city nearby works too: for Gdynia or Sopot type Gdańsk."))
+                                    label=_("Not every town is known: a bigger city nearby works too."))
         pbox.append(self.place_note)
         pop.set_child(pbox)
         self.place_btn.set_popover(pop)

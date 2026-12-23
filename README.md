@@ -5,6 +5,10 @@
 Linux Waves looks and behaves like a modern radio station: push-to-talk channels, a world map of stations
 and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk) key.
 
+> **Version 0.0.11: a tab for finding receivers.** Say what you want to hear, and **FIND** asks the receivers
+> nearest to you which of them have it, with a clear message at every step. City names work in Polish too
+> (Warszawa, Gdynia, Praga).
+>
 > **Version 0.0.10: quieter hiss between calls.** On ports, railway and the airband the loud hiss of an empty
 > channel is played much quieter, and a station that speaks is played at full volume. Only your own playback
 > changes: nothing is sent to the receiver.
@@ -42,7 +46,8 @@ and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk)
 | ![Find receiver](docs/screenshots/find-receiver-pl.png) | ![Real spectrum from a public OpenWebRX](docs/screenshots/world-sdr-openwebrx-pl.png) |
 | ![Real spectrum from a public KiwiSDR](docs/screenshots/world-sdr-real-spectrum-pl.png) | |
 
-*The live-map screenshots show the real voice servers and public receivers. The two real-spectrum screenshots
+*The live-map screenshots show the real voice servers and public receivers. Screenshots other than* Find receiver
+*still show the AUDIO CONTROL tab that FIND replaced. The two real-spectrum screenshots
 show the layout before 0.0.9; they are connected to the public KiwiSDR F5LFE (7.1 MHz, levels in dBm) and to the public OpenWebRX SP2SDK in Gdynia
 (on the band its owner set, levels in dB relative to the receiver's full scale). The other two WORLD SDR
 screenshots are connected to a local test receiver (127.0.0.1).*
@@ -52,6 +57,18 @@ screenshots are connected to a local test receiver (127.0.0.1).*
 | ![Airports](docs/screenshots/listen-airports-pl.png) | ![Ports](docs/screenshots/listen-ports-pl.png) | ![Railway](docs/screenshots/listen-railway-pl.png) |
 
 *Not connected in these three: the lists are real, the spectrum and the signal meter are labelled demo data.*
+
+## New in v0.0.11: find receivers
+
+- **FIND** tab (SZUKAJ in Polish), in place of the empty AUDIO CONTROL one; the sound settings stay on the right.
+  Pick **Airports, Ports, Railway, Radio amateurs, PMR446** or **Satellites** and press **Check the nearest**: up to
+  8 receivers per click are asked once each which bands they have. Those that have it move to the top.
+- The line above the list says what is going on and what to do next: how many answered, which one is nearest, that
+  nothing matches, or that a receiver is full. Asking does not retune any receiver.
+- **City names in Polish**: *Warszawa* now works like *Warsaw*, and Gdynia, Sopot, Toruń, Kielce and others are known.
+  A city in the search box lists the receivers within 150 km of it.
+- **I know an address** checks a receiver that is not on the public lists, for example your own.
+- A band in a receiver's settings means it *can* hear that service, not that somebody is talking there now.
 
 ## New in v0.0.10: quieter receiver hiss
 
@@ -226,7 +243,7 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 
 ## New in v0.0.2
 
-- **Find receiver** (🔍 next to the address, or the tower button on the map): the public list of about 800
+- **Find receiver** (the FIND tab since v0.0.11, 🔍 next to the address, or the tower button on the map): the public list of about 800
   KiwiSDR receivers with search, *nearest first* / *most free places* / *name* sorting, a *only with free
   places* and a *covers this frequency* filter, distance in km and **Connect** on each row. On the map the
   real receivers replace the demo SDR markers (amber diamonds, dimmed when full); click one → **Connect and
@@ -250,7 +267,7 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 
 ## Features (since v0.0.1)
 
-- **Top bar**: logo, WORLD PTT / WORLD SDR / WORLD MAP / AUDIO CONTROL navigation, global
+- **Top bar**: logo, WORLD PTT / WORLD SDR / WORLD MAP / FIND navigation, global
   RX / TX / OFFLINE status, themed title bar.
 - **Channels**: public, private and favourite channels with search; active users with country flags and status.
 - **Global Radio Map**: offline vector world map (Natural Earth). PTT stations (blue) and SDR receivers
@@ -286,10 +303,10 @@ No telemetry. Accounts only where a network needs one (FRN), and only your own.
 
 ## Install and remove
 
-Download `linux-waves_0.0.10_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
+Download `linux-waves_0.0.11_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
 
 ```bash
-sudo apt install ./linux-waves_0.0.10_all.deb
+sudo apt install ./linux-waves_0.0.11_all.deb
 ```
 
 ```bash
@@ -315,7 +332,7 @@ A saved FRN password stays in the GNOME keyring until you remove it: open **Pass
 ## Build the .deb
 
 ```bash
-packaging/build_deb.sh        # -> dist/linux-waves_0.0.10_all.deb
+packaging/build_deb.sh        # -> dist/linux-waves_0.0.11_all.deb
 ```
 
 ## Keyboard

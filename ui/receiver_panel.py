@@ -44,6 +44,7 @@ class ReceiverPanel(Gtk.Box):
         self._updating = False
         self._tune_source = 0
         self._note_at: tuple = ()
+        self.on_find: Callable[[], None] = lambda: None
         self._note_until = 0.0
         s = ctx.settings
 
@@ -208,8 +209,7 @@ class ReceiverPanel(Gtk.Box):
         self.ctx.save_settings()
 
     def open_finder(self) -> None:
-        from .receiver_finder import ReceiverFinder
-        ReceiverFinder(self.ctx, self.connect_to).present(self)
+        self.on_find()                             # the FIND tab (set by the window)
 
     def connect_to(self, rx) -> None:
         """Connect to a receiver chosen in the finder or on the map (PublicReceiver)."""

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.0.11 – 2026-12-23
+
+### Added
+- FIND tab (SZUKAJ in Polish) in place of the AUDIO CONTROL tab, which only said "planned". Pick airports, ports,
+  railway, radio amateurs, PMR446 or satellites, and *Check the nearest* asks up to 8 receivers per click, once each,
+  which bands they have. A line above the list always says what is going on and what to do next. Receivers that were
+  full or could not be reached are marked with the time. *I know an address* checks a receiver that is not on the lists.
+- City names in Polish (Warszawa, Praga, Wiedeń) and 47 Polish cities with their own position (Gdynia, Toruń, Kielce).
+
+### Changed
+- A city in the search box lists the receivers within 150 km of it and those named after it in Polish or English.
+- The search button of WORLD SDR opens the FIND tab instead of a dialog.
+
+### Fixed
+- "Warszawa" was not found as a place, only "Warsaw" was; Kraków was shown as Balice.
+
 ## 0.0.10 – 2026-12-22
 
 ### Added

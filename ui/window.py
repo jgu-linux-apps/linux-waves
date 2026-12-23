@@ -25,6 +25,7 @@ from .channel_header import ChannelHeader  # noqa: E402
 from .channels_panel import ChannelsPanel  # noqa: E402
 from .map_view import MapPanel  # noqa: E402
 from .radio_panel import RadioPanel  # noqa: E402
+from .receiver_finder import ReceiverFinder  # noqa: E402
 from .receiver_panel import ReceiverPanel  # noqa: E402
 from .spectrum_view import SpectrumPanel  # noqa: E402
 from .theme import THEME_LABELS  # noqa: E402
@@ -46,15 +47,6 @@ NOTICES = {"no_microphone": N_("No microphone available – check the sound sett
            "frn_dropped": N_("The FRN server ended the connection."),
            "no_codec": N_("The Opus voice codec (libopus0) is missing."),
            "not_connected": N_("Not connected to a voice server.")}
-
-PLANNED = {
-    "audio_control": ("lw-sliders-symbolic", N_("Audio Control"),
-                      N_("Choosing microphone and speaker devices comes in a later version. Now: the speaker "
-                         "slider sets Linux Waves' own playback volume, and the microphone meter (switch it on "
-                         "in Audio Control on the right) only reads the input level. System audio settings "
-                         "are never changed.")),
-}
-
 
 RIGHT_COLUMN_WIDTH = 340     # TALK key (236 px) + margins
 LEFT_COLUMN_WIDTH = RIGHT_COLUMN_WIDTH   # channels: same as the right column; the centre takes the rest
@@ -151,11 +143,11 @@ class MainWindow(Adw.ApplicationWindow):
             b = Gtk.ToggleButton(css_classes=["lw-tab"])
             box = Gtk.Box(spacing=9)
             box.append(Gtk.Image(icon_name=m.icon))
-            lbl = Gtk.Label(label=m.title)
+            lbl = Gtk.Label(label=_(m.title))
             self.tab_labels.append(lbl)
             box.append(lbl)
             b.set_child(box)
-            b.set_tooltip_text(f"{m.title}\n{_(m.hint)}" if m.hint else m.title)
+            b.set_tooltip_text(f"{_(m.title)}\n{_(m.hint)}" if m.hint else _(m.title))
             if first is None:
                 first = b
             else:
@@ -207,7 +199,11 @@ class MainWindow(Adw.ApplicationWindow):
                             on_show_receivers=self._show_public_receivers,
                             on_disconnect=self.receiver.listen.disconnect_all,
                             home=lambda: self.receiver.listen.home()[0], now_playing=self._playing_name)
-        self.receiver.listen.on_place = self.map.show_home
+
+        def place_changed() -> None:
+            self.map.show_home()
+            self.finder.refresh_place()
+        self.receiver.listen.on_place = place_changed
         self.map.add_css_class("lw-panel")
         self.map.set_size_request(-1, 220)
         self.spectrum = SpectrumPanel(pal, on_tune=ctx.spectrum_tune, on_mode=ctx.set_mode,
@@ -238,8 +234,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.spectrum.size_btn.connect("clicked", self._toggle_spectrum_size)
         dash.connect("notify::position", self._split_moved)
         self.stack.add_named(dash, "dashboard")
-        for key, (icon, title, body_text) in PLANNED.items():
-            self.stack.add_named(self._planned_page(icon, _(title), _(body_text)), key)
+        self.finder = ReceiverFinder(ctx, self.receiver.connect_to, self.receiver.listen,
+                                     on_voice_servers=self.open_server_finder)
+        self.receiver.on_find = lambda: self.select_tab("find")
+        self.stack.add_named(self.finder, "find")
         center.append(self.stack)
         body.append(center)
 
@@ -317,7 +315,7 @@ class MainWindow(Adw.ApplicationWindow):
         playing = self.ctx.ptt_state.link in (PttLink.CONNECTED, PttLink.CONNECTING) or \
             self.ctx.receiver_state.status in (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING,
                                                ReceiverStatus.CONNECTED)
-        card = playing or self._tab in ("world_sdr", "world_map")
+        card = playing or self._tab in ("world_sdr", "world_map", "find")
         self.now.set_visible(card)
         self.header.set_visible(not card)
 
@@ -325,19 +323,6 @@ class MainWindow(Adw.ApplicationWindow):
         if not self._paned_init and paned.get_allocated_height() > 100:
             self._paned_init = True
             paned.set_position(int(paned.get_allocated_height() * 0.55))
-
-    @staticmethod
-    def _planned_page(icon: str, title: str, text: str) -> Gtk.Widget:
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, css_classes=["lw-panel"],
-                      valign=Gtk.Align.FILL)
-        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, valign=Gtk.Align.CENTER, vexpand=True)
-        inner.append(Gtk.Image(icon_name=icon, css_classes=["lw-planned-icon"]))
-        inner.append(Gtk.Label(label=title.upper(), css_classes=["lw-planned-title"]))
-        inner.append(Gtk.Label(label=_("PLANNED"), css_classes=["lw-demo-tag"], halign=Gtk.Align.CENTER))
-        inner.append(Gtk.Label(label=text, css_classes=["lw-planned-text"], justify=Gtk.Justification.CENTER,
-                               wrap=True, max_width_chars=70))
-        box.append(inner)
-        return box
 
     def _build_statusbar(self) -> Gtk.Widget:
         bar = Gtk.Box(spacing=12, css_classes=["lw-statusbar"])
@@ -583,6 +568,7 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_receiver(self, st: ReceiverState) -> None:
         self.receiver.update(st)
+        self.finder.on_state(st)
         self._refresh_top()
         if st.status is ReceiverStatus.CONNECTED and st.frequency_khz:
             self.dial.set_frequency(st.frequency_khz * 1000)
@@ -748,8 +734,9 @@ class MainWindow(Adw.ApplicationWindow):
             return
         self._tab = module_id
         self._refresh_top()
-        if module_id in PLANNED:
-            self.stack.set_visible_child_name(module_id)
+        if module_id == "find":
+            self.stack.set_visible_child_name("find")
+            self.finder.shown()
         else:
             self.stack.set_visible_child_name("dashboard")
             self.map.set_visible(module_id in ("world_ptt", "world_map"))

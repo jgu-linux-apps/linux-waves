@@ -24,7 +24,7 @@ NAVIGATION: tuple[ModuleInfo, ...] = (
     ModuleInfo("world_map", "WORLD MAP", "lw-globe-symbolic",
                N_("See: the world map of stations and public receivers. The tower button shows real "
                   "KiwiSDR receivers; click one to connect and listen.")),
-    ModuleInfo("audio_control", "AUDIO CONTROL", "lw-sliders-symbolic",
-               N_("Sound: Linux Waves' playback volume and a live microphone level meter. System audio "
-                  "settings are never changed.")),
+    ModuleInfo("find", N_("FIND"), "system-search-symbolic",
+               N_("Find: public receivers near you, and which of them really have airports, ports, railway "
+                  "and more.")),
 )

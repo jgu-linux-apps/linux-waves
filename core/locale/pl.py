@@ -12,14 +12,6 @@ CATALOG: dict[str, str] = {
     "TX • DEMO": "TX • DEMO",
     "RX • KIWISDR": "RX • KIWISDR",
     "OFFLINE": "OFFLINE",
-    "Audio Control": "Sterowanie dźwiękiem",
-    "Choosing microphone and speaker devices comes in a later version. Now: the speaker slider sets "
-    "Linux Waves' own playback volume, and the microphone meter (switch it on in Audio Control on the right) "
-    "only reads the input level. System audio settings are never changed.":
-        "Wybór mikrofonu i głośników pojawi się w późniejszej wersji. Teraz suwak głośnika ustawia głośność "
-        "odtwarzania samego Linux Waves, a wskaźnik mikrofonu (włączany w panelu Sterowanie dźwiękiem po prawej) "
-        "tylko odczytuje poziom wejścia. Ustawienia dźwięku systemu nigdy nie są zmieniane.",
-    "PLANNED": "PLANOWANE",
     "Demo mode: simulated server EU-AMS-01, no network connection":
         "Tryb demo: symulowany serwer EU-AMS-01, bez połączenia sieciowego",
     "KiwiSDR: receiving from {name} — {khz:.2f} kHz {mode}": "KiwiSDR: odbiór z {name} — {khz:.2f} kHz {mode}",
@@ -268,9 +260,6 @@ CATALOG: dict[str, str] = {
     "No receiver matches.": "Żaden odbiornik nie pasuje.",
     "Network access is not available": "Dostęp do sieci jest niedostępny",
     "Distances from your time zone ({tz}), approximate.": "Odległości liczone od Twojej strefy czasowej ({tz}), w przybliżeniu.",
-    "{n} public receivers • list from {source}, {time} • {home} Linux Waves contacts no receiver until you press Connect.":
-        "Publicznych odbiorników: {n} • lista z {source}, {time} • {home} Linux Waves nie łączy się z żadnym "
-        "odbiornikiem, dopóki nie naciśniesz Połącz.",
     "{lo:.0f}–{hi:.0f} MHz": "{lo:.0f}–{hi:.0f} MHz",
     "Covers {khz:.0f} kHz": "Obejmuje {khz:.0f} kHz",
     "{n} shown": "Pokazano: {n}",
@@ -294,10 +283,6 @@ CATALOG: dict[str, str] = {
     "click one to connect and listen.":
         "Zobacz: mapa świata ze stacjami i publicznymi odbiornikami. Przycisk z wieżą pokazuje prawdziwe "
         "odbiorniki KiwiSDR; kliknij jeden, aby się połączyć i słuchać.",
-    "Sound: Linux Waves' playback volume and a live microphone level meter. System audio settings are "
-    "never changed.":
-        "Dźwięk: głośność odtwarzania Linux Waves i podgląd poziomu mikrofonu na żywo. Ustawienia dźwięku "
-        "systemu nigdy nie są zmieniane.",
     # v0.0.3 – WORLD PTT over Mumble
     "server not reachable": "serwer nieosiągalny",
     "no answer from the server": "serwer nie odpowiada",
@@ -929,7 +914,7 @@ CATALOG: dict[str, str] = {
         'przeloty, ISS',
     'Where you are: receivers are listed from the nearest':
         'Gdzie jesteś: odbiorniki są pokazane od najbliższego',
-    'A bigger city nearby works too: for Gdynia or Sopot type Gdańsk.':
+    'Not every town is known: a bigger city nearby works too.':
         'Wystarczy większe miasto w pobliżu: dla Gdyni czy Sopotu wpisz Gdańsk.',
     'Channels and more…':
         'Kanały i więcej…',
@@ -1093,6 +1078,80 @@ CATALOG: dict[str, str] = {
         'Gdy na Twoim kanale jest cisza, przeskakuje na inny kanał pociągowy w tym paśmie, na którym ktoś mówi.',
     'Channels R1–R7 are the same in all of Poland. Which line uses which comes from hobbyist lists and may be out of date. Lines with digital GSM-R cannot be heard.':
         'Kanały R1–R7 są takie same w całej Polsce. Przypisanie linii do kanałów pochodzi z list hobbystów i może być nieaktualne. Linii z cyfrowym GSM-R nie da się słuchać.',
+    # v0.0.11: FIND tab
+    "{n} near {place}": "{place} i okolice: {n}",
+    "Nothing matches. Clear the search, turn off “Only with free places” or choose all types.":
+        "Nic nie pasuje. Wyczyść wyszukiwanie, odznacz „Tylko z wolnymi miejscami” albo wybierz wszystkie typy.",
+    'FIND':
+        'SZUKAJ',
+    'Find: public receivers near you, and which of them really have airports, ports, railway and more.':
+        'Szukaj: publiczne odbiorniki w Twojej okolicy i to, które z nich naprawdę mają lotniska, porty, kolej i inne.',
+    'One short question to each of them: which bands do you have?':
+        'Jedno krótkie pytanie do każdego z nich: jakie masz pasma?',
+    'https://… or host:port':
+        'https://… albo host:port',
+    'A receiver that is not on the lists, for example your own':
+        'Odbiornik, którego nie ma na listach, na przykład Twój własny',
+    'Choose above what you want to hear: Linux Waves then checks which receivers near you really have it. Or search the whole list.':
+        'Wybierz wyżej, czego chcesz słuchać, a Linux Waves sprawdzi, które odbiorniki w pobliżu naprawdę to mają. Możesz też przeszukać całą listę.',
+    'your address':
+        'Twój adres',
+    'Find receivers':
+        'Szukaj odbiorników',
+    'Voice servers…':
+        'Serwery rozmów…',
+    'Servers where you can talk, not only listen':
+        'Serwery, na których można mówić, a nie tylko słuchać',
+    'Anything':
+        'Wszystko',
+    'Every public receiver':
+        'Każdy publiczny odbiornik',
+    'I know an address:':
+        'Znam adres:',
+    'Check the nearest {n}':
+        'Sprawdź najbliższe ({n})',
+    '{service}: {n} found. The nearest: {name}{km}.':
+        '{service}: znaleziono {n}. Najbliższy: {name}{km}.',
+    'There may be more: check the next ones.':
+        'Może być ich więcej: sprawdź następne.',
+    'Pick another one from the list.':
+        'Wybierz inny z listy.',
+    'You are listening. The frequency and the bands are in WORLD SDR.':
+        'Słuchasz. Częstotliwość i pasma są w zakładce WORLD SDR.',
+    'Asking {address}…':
+        'Pytam {address}…',
+    'It is first on the list.':
+        'Jest pierwszy na liście.',
+    '{n} public receivers • list from {source}, {time} • {home} Linux Waves contacts no receiver until you press Check, Bands or Connect.':
+        'Publicznych odbiorników: {n} • lista z {source}, {time} • {home} Linux Waves nie łączy się z żadnym odbiornikiem, dopóki nie naciśniesz Sprawdź, Pasma lub Połącz.',
+    'Asking the receivers: {done} of {total} answered…':
+        'Pytam odbiorniki: odpowiedziało {done} z {total}…',
+    '{service}: none of the {n} receivers asked has it.':
+        '{service}: nie znaleziono. Zapytane odbiorniki: {n}.',
+    'Check the next ones, they are further away.':
+        'Sprawdź następne, są dalej.',
+    'There are no more on the list. Try another place.':
+        'Więcej na liście nie ma. Spróbuj innego miejsca.',
+    'full at {time}':
+        'pełny o {time}',
+    'could not connect at {time}':
+        'nie udało się połączyć o {time}',
+    '{address} does not answer like a receiver: {error}':
+        '{address} nie odpowiada jak odbiornik: {error}',
+    '{n} nearest':
+        'Najbliższych: {n}',
+    'has {bands}':
+        'ma: {bands}',
+    'Without an answer: {n}.':
+        'Bez odpowiedzi: {n}.',
+    '{service}: the public list does not say which receivers have it. Check the nearest ones; each is asked once.':
+        '{service}: publiczna lista nie mówi, które odbiorniki to mają. Sprawdź najbliższe, każdy zostanie zapytany raz.',
+    '{service}: no receiver on the list matches. Clear the search or try another place.':
+        '{service}: żaden odbiornik z listy nie pasuje. Wyczyść wyszukiwanie albo spróbuj innego miejsca.',
+    'Has a band for {service}':
+        'Ma pasmo: {service}',
+    '{name} answered: it is a {kind} receiver.':
+        '{name} odpowiada: to odbiornik {kind}.',
     # v0.0.9: now-playing card, readable map
     'The receiver did not change its band. Try again in a moment.': 'Odbiornik nie zmienił pasma. Spróbuj ponownie za chwilę.',
     'Voice server: you can talk here': 'Serwer rozmów: tu możesz też mówić',

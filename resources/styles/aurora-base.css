@@ -228,9 +228,14 @@ button.lw-bar-btn {
 button.lw-bar-btn:hover { border-color: @lw_accent; color: @lw_accent; }
 
 /* placeholder pages */
-.lw-planned-title { font-size: 26px; font-weight: 800; letter-spacing: .5px; }
-.lw-planned-text { font-size: 14px; color: @lw_text_dim; }
-.lw-planned-icon { color: @lw_accent; -gtk-icon-size: 64px; }
+/* FIND tab: the line that says what is going on */
+.lw-find-note { padding: 9px 12px; border-radius: 9px; border: 1px solid @lw_border; }
+.lw-find-note image { color: @lw_accent; }
+.lw-find-note.good { border-color: @lw_green; }
+.lw-find-note.good image, .lw-find-has { color: @lw_green; }
+.lw-find-note.bad { border-color: @lw_amber; }
+.lw-find-note.bad image { color: @lw_amber; }
+.lw-find-text { font-size: 13px; font-weight: 600; }
 
 /* libadwaita surfaces follow the palette too */
 popover > contents, popover > arrow { background-color: @lw_panel2; color: @lw_text; }

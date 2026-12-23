@@ -40,6 +40,8 @@ Description: Linux Waves - global radio communication and SDR platform
  A radio-station style desktop app for Ubuntu GNOME: push-to-talk channels,
  a world map of PTT stations and SDR receivers, a spectrum analyzer with
  waterfall, and audio controls, in Aurora Dark and Aurora Light themes.
+ Version 0.0.11 has a tab for finding receivers: it asks the nearest ones
+ which of them have airports, ports or railway, and knows Polish city names.
  Version 0.0.10 plays the hiss between calls on FM channels and the airband
  much quieter, only for the user.
  Version 0.0.9 has a readable world map with grouped receivers, a large
