@@ -26,8 +26,12 @@ class PTTButton(Gtk.DrawingArea):
     the pointer is, and ``cancel`` (e.g. a grab broken by a dialog) is treated as a release."""
 
     SIZE = 236
+    PLAIN_MIN, PLAIN_SIZE = 210, 310
 
-    def __init__(self, palette: Palette, on_press: Callable[[], None], on_release: Callable[[], None]) -> None:
+    def __init__(self, palette: Palette, on_press: Callable[[], None], on_release: Callable[[], None],
+                 plain: bool = False) -> None:
+        """``plain`` (Talk on a real server): "TALKING" instead of "ON AIR", and room for rings around the key."""
+        self.plain = plain
         super().__init__(content_width=self.SIZE, content_height=self.SIZE)
         self.palette = palette
         self.state = RadioState.IDLE
@@ -38,7 +42,7 @@ class PTTButton(Gtk.DrawingArea):
         self.set_halign(Gtk.Align.CENTER)
         self.set_accessible_role(Gtk.AccessibleRole.BUTTON)
         self.update_property([Gtk.AccessibleProperty.LABEL], [_("Push to talk (hold, or hold Space)")])
-        self.set_tooltip_text(_("Hold to talk (demo: no audio is sent). Keyboard: hold Space."))
+        self.set_tooltip_text(None if plain else _("Hold to talk (demo: no audio is sent). Keyboard: hold Space."))
         self.set_cursor_from_name("pointer")
         g = Gtk.GestureDrag(button=Gdk.BUTTON_PRIMARY)
         g.connect("drag-begin", self._pressed)
@@ -49,7 +53,17 @@ class PTTButton(Gtk.DrawingArea):
         self.set_draw_func(self._draw)
         self.add_tick_callback(self._tick)
 
-    def _pressed(self, *_a: object) -> None:
+    def do_measure(self, orientation: Gtk.Orientation, for_size: int) -> tuple[int, int, int, int]:
+        """The plain key gets smaller in a low window; the other one has a fixed size."""
+        return (self.PLAIN_MIN, self.PLAIN_SIZE, -1, -1) if self.plain else (self.SIZE, self.SIZE, -1, -1)
+
+    def _radius(self, w: float, h: float) -> float:
+        return min(w, h) / 2 * (.78 if self.plain else 1) - 4
+
+    def _pressed(self, _g: object = None, x: float | None = None, y: float | None = None) -> None:
+        if self.plain and x is not None and y is not None and \
+                math.hypot(x - self.get_width() / 2, y - self.get_height() / 2) > self._radius(self.get_width(), self.get_height()) + 4:
+            return                            # beside the key, where the rings are drawn
         self.grab_focus()
         if not self.held:
             self.held = True
@@ -81,12 +95,19 @@ class PTTButton(Gtk.DrawingArea):
     def _draw(self, _a: Gtk.DrawingArea, cr: cairo.Context, w: int, h: int) -> None:
         p = self.palette
         cx, cy = w / 2, h / 2
-        R = min(w, h) / 2 - 4
+        R = self._radius(w, h)
         st = self.state
         pressed = self.held or st is RadioState.TX
 
         ring_col = {RadioState.TX: p["red"], RadioState.RX: p["green"],
                     RadioState.OFFLINE: p["text_faint"]}.get(st, p["accent"])
+        if self.plain and st is RadioState.TX:                     # waves running away from the key
+            for late in (0, .5):
+                u = (self._phase + late) % 1
+                cr.set_line_width(3)
+                cr.set_source_rgba(*ring_col, .7 * (1 - u))
+                cr.arc(cx, cy, R + u * (min(w, h) / 2 - R - 2), 0, 2 * math.pi)
+                cr.stroke()
         # outer illuminated ring
         glow = .35 + (.35 * math.sin(self._phase * 2 * math.pi) if st in (RadioState.TX, RadioState.RX) else 0)
         g = cairo.RadialGradient(cx, cy, R * .86, cx, cy, R + 4)
@@ -169,9 +190,10 @@ class PTTButton(Gtk.DrawingArea):
         cr.stroke()
         cr.restore()
 
-        label = {RadioState.TX: _("ON AIR"), RadioState.OFFLINE: _("OFFLINE")}.get(st, _("TALK"))
+        label = {RadioState.TX: _("TALKING") if self.plain else _("ON AIR"), RadioState.OFFLINE: _("OFFLINE")}.get(st, _("TALK"))
         text(cr, label, cx, cy + dome * .30 + dy, dome * .25, (1, 1, 1, 1), bold=True, align="center")
-        text(cr, _("PUSH TO TALK"), cx, cy + dome * .52 + dy, dome * .105, (1, 1, 1, .92), bold=True, align="center")
+        if not self.plain:
+            text(cr, _("PUSH TO TALK"), cx, cy + dome * .52 + dy, dome * .105, (1, 1, 1, .92), bold=True, align="center")
         if self.has_visible_focus():
             cr.set_source_rgba(*p.rgba("accent", .8))
             cr.set_line_width(1.5)

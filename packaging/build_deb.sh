@@ -37,9 +37,12 @@ Recommends: fonts-noto-color-emoji, gstreamer1.0-pipewire, gstreamer1.0-plugins-
 Maintainer: JGu <noreply@github.com>
 Homepage: https://github.com/jgu-linux-apps/linux-waves
 Description: Linux Waves - global radio communication and SDR platform
- A radio-station style desktop app for Ubuntu GNOME: push-to-talk channels,
- a world map of PTT stations and SDR receivers, a spectrum analyzer with
- waterfall, and audio controls, in Aurora Dark and Aurora Light themes.
+ Listen to railway, ports and airports near you through public receivers,
+ talk with people on voice servers with push-to-talk, and see both on a
+ map. With a spectrum analyzer and waterfall, in Aurora Dark and Light.
+ Version 0.0.12 opens on Listen: cards for railway, ports and airports that
+ say whether a receiver has a free place, railway lines of all Poland, a new
+ Talk page, and a daily check for a newer release on GitHub.
  Version 0.0.11 has a tab for finding receivers: it asks the nearest ones
  which of them have airports, ports or railway, and knows Polish city names.
  Version 0.0.10 plays the hiss between calls on FM channels and the airband

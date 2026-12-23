@@ -164,8 +164,8 @@ class ReceiverPanel(Gtk.Box):
             self.remove(w)
             advanced.append(w)
         self.remove(self.message)
-        self.listen.now_col.append(self.message)
-        self.message.set_wrap(False)                 # one line under the now-playing title; full text on hover
+        self.listen.now.mid.append(self.message)
+        self.message.set_wrap(False)                 # one line in the now-playing bar; full text on hover
         self.message.set_ellipsize(3)
         self.message.connect("notify::label", lambda m, _p: m.set_tooltip_text(m.get_label()))
         self.message.set_margin_start(0)
@@ -335,7 +335,8 @@ class ReceiverPanel(Gtk.Box):
         parts = [st.message] if st.message else []
         if st.info is not None:
             details = [x for x in (st.info.name, st.info.location) if x]
-            if st.info.users_max:
+            # OpenWebRX tells how many listen only after connecting; until then 0 would read as "all free"
+            if st.info.users_max and (st.info.kind != "openwebrx" or st.status is ReceiverStatus.CONNECTED):
                 details.append(_("users {n}/{m}").format(n=st.info.users, m=st.info.users_max))
             if details:
                 parts.append(" • ".join(details))

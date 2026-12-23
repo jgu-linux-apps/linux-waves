@@ -1,8 +1,8 @@
 """WORLD SDR, simple view (v0.0.6): "What do you want to listen to?" tiles, the place you are near, the receivers
 nearest to it that can hear the chosen service, and a now-playing bar.
 
-Nothing here contacts a receiver on its own: the public list is downloaded when a tile is clicked (as the
-finder does), a receiver's bands are asked only on Check, and a band is switched only on an explicit click."""
+The public list is downloaded when a tile is clicked (as the finder does), a receiver's bands are asked only on Check
+(and for the cards of the start page, see seat_watch.py), and a band is switched only on an explicit click."""
 from __future__ import annotations
 
 import math
@@ -20,6 +20,7 @@ from core.models import PttLink, PttState, PublicReceiver, ReceiverState, Receiv
 from modules.world_sdr.listen import CATEGORIES, Category, distance_km, fits, matching_bands, search_places  # noqa: E402
 
 from .now_card import NowCard  # noqa: E402
+from .place_button import PlaceButton  # noqa: E402
 
 if TYPE_CHECKING:
     from app.context import AppContext
@@ -44,6 +45,9 @@ class ListenBar(Gtk.Box):
         self.ctx, self.panel = ctx, panel
         self.cat: Category | None = None
         self._checked: dict[str, tuple] = {}        # address -> (ReceiverInfo or None, error text)
+        self.failed_at: dict[str, float] = {}       # receiver key -> when it was last full or silent
+        self._talk_page = False
+        self.seats: dict[str, tuple[str, float]] = {}      # receiver key -> (free, full or silent, when)
         self._shown_key: tuple = ()
         self._loading = False
         from .station_list import AIR, RAIL, SEA, StationList
@@ -53,23 +57,20 @@ class ListenBar(Gtk.Box):
         self.air, self.sea = self.lists["air"], self.lists["sea"]
 
         top = Gtk.Box(spacing=8)
+        self.back_btn = Gtk.Button(icon_name="go-previous-symbolic", css_classes=["lw-overlay-btn"],
+                                   valign=Gtk.Align.CENTER, tooltip_text=_("Back to the start page"))
+        self.back_btn.connect("clicked", lambda _b: self.on_back())
+        self.on_back: Callable[[], None] = lambda: None                         # set by the window
+        self.on_marks: Callable[[str], None] = lambda _cat: None                # set by the window
+        self.on_searched: Callable[[], None] = lambda: None                     # set by the window
+        self.on_cancel: Callable[[], None] = lambda: None                       # set by the window
+        top.append(self.back_btn)
         top.append(Gtk.Label(label=_("What do you want to listen to?"), xalign=0, hexpand=True,
                              css_classes=["lw-listen-q"]))
         top.append(Gtk.Image(icon_name="find-location-symbolic", css_classes=["lw-label-dim"]))
         top.append(Gtk.Label(label=_("Near:"), css_classes=["lw-label-dim"]))
-        self.place_btn = Gtk.MenuButton(css_classes=["lw-chip"], tooltip_text=_("Where you are: receivers are "
-                                                                                "listed from the nearest"))
-        pop = Gtk.Popover()
-        pbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=8, margin_bottom=8,
-                       margin_start=8, margin_end=8)
-        self.place_entry = Gtk.Entry(placeholder_text=_("your city or airport (Enter)"), width_chars=26)
-        self.place_entry.connect("activate", lambda e: self.set_place(e.get_text()))
-        pbox.append(self.place_entry)
-        self.place_note = Gtk.Label(css_classes=["lw-label-dim"], xalign=0, wrap=True, max_width_chars=34,
-                                    label=_("Not every town is known: a bigger city nearby works too."))
-        pbox.append(self.place_note)
-        pop.set_child(pbox)
-        self.place_btn.set_popover(pop)
+        self.place_btn = PlaceButton(ctx, self.set_place)
+        self.place_entry, self.place_note = self.place_btn.entry, self.place_btn.note
         top.append(self.place_btn)
         self.append(top)
 
@@ -107,9 +108,9 @@ class ListenBar(Gtk.Box):
         rhead.append(more)
         self.results_box.append(rhead)
         self.results = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list", "lw-listen-list"])
-        # at least two rows; dragging the line under the panel down gives the list more room
+        # low minimum for 700 px windows with the spectrum on; it gets all the room there is (window._size_spectrum)
         self.results_box.append(Gtk.ScrolledWindow(child=self.results, hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                                   vexpand=True, min_content_height=160))
+                                                   vexpand=True, min_content_height=64))
         self.append(self.results_box)
 
         # now playing: the window puts this card above the map or the list; the panel's message line is its last row
@@ -132,21 +133,15 @@ class ListenBar(Gtk.Box):
         return home_of(self.ctx)
 
     def _update_place(self) -> None:
-        _home, place = self.home()
-        self.place_btn.set_label(self.ctx.settings.home_place or _("set your place"))
-        self.place_entry.set_text(self.ctx.settings.home_place)
-        if not self.ctx.settings.home_place and place:
-            self.place_btn.set_tooltip_text(_("Now: {place}").format(place=place))
+        self.place_btn.refresh()
 
     def set_place(self, text: str) -> bool:
         found = search_places(text, 1) if text.strip() else []
         if not found:
-            self.place_note.set_label(_("not found – try a bigger city nearby or an airport code (GDN)"))
             return False
         s = self.ctx.settings
         s.home_place, s.home_lat, s.home_lon = found[0].name, found[0].lat, found[0].lon
         self.ctx.save_settings()
-        self.place_btn.popdown()
         self._update_place()
         self.refresh(force=True)
         if self.on_place is not None:
@@ -343,11 +338,15 @@ class ListenBar(Gtk.Box):
     def _listen(self, r: PublicReceiver, fit) -> None:
         if r.info.kind == "openwebrx":
             self.panel.want_band(self.cat, [b.name for b in fit])
+        elif (c := next((c for c in self.cat.channels if r.info.min_hz <= c.hz <= r.info.max_hz), None)) is not None:
+            self.panel.set_tuning(c.hz / 1000, c.mode, send=False)      # CB on a short-wave receiver: straight to channel 19
         self.panel.connect_to(r)
 
     # ---------------------------------------------------------------- now playing
     def _show_now(self, **state) -> None:
         self.now.show_state(**state)
+        talk = self.ctx.ptt_state.link is PttLink.CONNECTED and self.ctx.receiver_state.status not in BUSY
+        self.stop_btn.set_label(_("Disconnect") if talk else _("Stop"))
 
     def update_voice(self, state: PttState) -> None:
         """The voice server changed: the card follows it unless a web receiver is on (that one wins, it is newer)."""
@@ -357,7 +356,7 @@ class ListenBar(Gtk.Box):
     def _show_voice(self, state: PttState) -> None:
         srv = state.server
         talk = state.link is PttLink.CONNECTED and srv is not None
-        self.panel.message.set_visible(not talk)             # that line is about web receivers
+        self.panel.message.set_visible(not talk and not self._talk_page)             # that line is about web receivers
         if talk:
             self._last = ("voice", srv)
             detail = _("{n} online • you are {name}").format(n=state.users_online, name=state.username)
@@ -374,15 +373,49 @@ class ListenBar(Gtk.Box):
                            title=what.title if kind == "voice" else str(what))
         else:
             self._show_now(live=False, busy=False, caption=_("Nothing is playing"),
-                           title=_("Pick what to listen to"), can_connect=False)
+                           title=_("Pick who to talk to") if self._talk_page else _("Pick what to listen to"),
+                           can_connect=False)
+
+    def set_talk_page(self, on: bool) -> None:
+        """Nothing is on yet: the bar tells what to do on the page that is open."""
+        if on != self._talk_page:
+            self._talk_page = on
+            if self.ctx.receiver_state.status not in BUSY:
+                self._show_voice(self.ctx.ptt_state)
 
     def cancel_search(self) -> None:
         """A Listen click may still be asking receivers; a later answer must not start playing."""
+        self.on_cancel()
         for lst in self.lists.values():
             lst.cancel()
 
+    def show_searching(self, on: bool) -> None:
+        """A click is looking for a receiver: say so at once, and offer Stop. Off: back to what really plays."""
+        if not on:
+            self.on_searched()                    # receivers have answered: the cards know more now
+        if self.ctx.receiver_state.status in BUSY or self.ctx.ptt_state.link in (PttLink.CONNECTED, PttLink.CONNECTING):
+            return
+        if on:
+            self._show_now(live=False, busy=True, caption=_("Web receiver"), title=_("Looking for a receiver…"))
+        else:
+            self._show_voice(self.ctx.ptt_state)
+
+    def show_failed(self, st: ReceiverState) -> None:
+        name = st.info.name if st.info is not None and st.info.name else st.address
+        self._last = ("sdr", name)
+        self._show_now(live=False, busy=False, caption=_("Could not connect"), title=name)
+        self.panel.note(st.message)               # why: full, no answer…
+
+    def show_hearing(self, what: tuple[str, str]) -> None:
+        """What the station list hears on the channel, a few times a second."""
+        self.now.set_hearing(*what)
+        if self.cat is not None:
+            self.on_marks(self.cat.id)
+
     def disconnect_all(self) -> None:
         self.cancel_search()
+        self.show_searching(False)
+        self.panel.note("")                       # not "asking…" after Stop
         if self.ctx.receiver_state.status in BUSY:
             self.ctx.sdr_disconnect()
         if self.ctx.ptt_state.link in (PttLink.CONNECTED, PttLink.CONNECTING):
@@ -434,6 +467,9 @@ class ListenBar(Gtk.Box):
         if not live:
             self.offer_btn.set_visible(False)
         self.panel.message.set_visible(True)
+        if not live or self._stations() is None or all(
+                abs(hz - st.frequency_khz * 1000) > 1000 for hz in self._stations().frequencies()):
+            self.now.set_hearing("", "")
         if live:
             station = next((n for lst in self.lists.values() if (n := lst.name_at(st))), "")
             name = station or st.band_name or st.info.name or st.address
@@ -449,6 +485,9 @@ class ListenBar(Gtk.Box):
             self._show_now(live=True, busy=True, caption=_("Now playing"), title=name, detail=detail)
         elif busy:
             self._show_now(live=False, busy=True, caption=_("Web receiver"), title=_("Connecting…"))
+        elif st.status in (ReceiverStatus.ERROR, ReceiverStatus.BUSY) and \
+                self.ctx.ptt_state.link not in (PttLink.CONNECTED, PttLink.CONNECTING):
+            self.show_failed(st)
         else:
             self._show_voice(self.ctx.ptt_state)
         if self.offer_btn.get_visible() and st.band_name and st.band_name in self.offer_btn.get_label():

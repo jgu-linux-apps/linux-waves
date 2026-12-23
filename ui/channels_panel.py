@@ -93,7 +93,8 @@ class Section(Gtk.Box):
         self.header = Gtk.Button(css_classes=["lw-section", css])
         hb = Gtk.Box(spacing=8)
         hb.append(Gtk.Image(icon_name=icon, css_classes=["lw-section-icon"]))
-        hb.append(Gtk.Label(label=title, xalign=0, hexpand=True))
+        self.title = Gtk.Label(label=title, xalign=0, hexpand=True)
+        hb.append(self.title)
         self.chevron = Gtk.Image(icon_name="pan-down-symbolic", css_classes=["lw-label-dim"])
         hb.append(self.chevron)
         self.header.set_child(hb)
@@ -222,7 +223,8 @@ class ChannelsPanel(Gtk.Box):
 
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["lw-panel"], vexpand=True)
         head = Gtk.Box(margin_start=14, margin_end=8, margin_top=10, margin_bottom=8)
-        head.append(Gtk.Label(label=_("CHANNELS"), xalign=0, hexpand=True, css_classes=["lw-panel-title"]))
+        self.title = Gtk.Label(label=_("CHANNELS"), xalign=0, hexpand=True, css_classes=["lw-panel-title"])
+        head.append(self.title)
         self.search_btn = Gtk.ToggleButton(icon_name="system-search-symbolic", css_classes=["flat"],
                                            tooltip_text=_("Search channels"))
         head.append(self.search_btn)
@@ -247,7 +249,9 @@ class ChannelsPanel(Gtk.Box):
         stack = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER)
         stack.append(self.server_btn)
         stack.append(self.leave_btn)
+        self.server_buttons = stack
         srv.append(stack)
+        self.server_bar = srv
         card.append(srv)
         card.append(Gtk.Separator(css_classes=["lw-sep"]))
         self.search = Gtk.SearchEntry(placeholder_text=_("Search channels"), css_classes=["lw-search"],
@@ -274,7 +278,7 @@ class ChannelsPanel(Gtk.Box):
         card.append(scroller)
         self.append(card)
 
-        users = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["lw-panel"])
+        self.users_card = users = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["lw-panel"])
         uh = Gtk.Button(css_classes=["lw-section"])
         ub = Gtk.Box(spacing=8, margin_top=4, margin_bottom=4)
         ub.append(Gtk.Image(icon_name="system-users-symbolic", css_classes=["lw-section-icon"]))
@@ -293,6 +297,17 @@ class ChannelsPanel(Gtk.Box):
         uh.connect("clicked", self._toggle_users)
         users.append(self.users_rev)
         self.append(users)
+
+    def set_beside_servers(self) -> None:
+        """Next to the Talk page, which shows the server, the people and Disconnect itself: only the rooms are left."""
+        self.server_buttons.set_visible(False)
+        self.server_bar.set_visible(False)
+        self.users_card.set_visible(False)
+        self.title.set_label(_("Rooms"))
+        self.title.set_css_classes(["lw-home-sub"])
+        for section, title in ((self.public, _("Open to everyone")), (self.private, _("Private")),
+                               (self.favorites, _("Favourites"))):
+            section.title.set_label(title)
 
     def _server_clicked(self, *_a: object) -> None:
         if self._on_find_server:                     # while connected: pick another server

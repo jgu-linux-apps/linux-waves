@@ -15,16 +15,14 @@ class ModuleInfo:
 
 
 NAVIGATION: tuple[ModuleInfo, ...] = (
-    ModuleInfo("world_ptt", "WORLD PTT", "lw-ptt-symbolic",
-               N_("Talk: connect to a voice server and talk with people around the world in its channels. "
-                  "Hold the TALK key or Space to speak – over the internet, not over a radio.")),
-    ModuleInfo("world_sdr", "WORLD SDR", "lw-sdr-symbolic",
-               N_("Listen: connect to a real KiwiSDR receiver somewhere in the world, pick a frequency "
-                  "and hear the radio live. Use the magnifier to find a receiver.")),
-    ModuleInfo("world_map", "WORLD MAP", "lw-globe-symbolic",
-               N_("See: the world map of stations and public receivers. The tower button shows real "
-                  "KiwiSDR receivers; click one to connect and listen.")),
-    ModuleInfo("find", N_("FIND"), "system-search-symbolic",
+    ModuleInfo("world_sdr", N_("Listen"), "lw-sdr-symbolic",
+               N_("Railway, ports, airports and more near you, live from public radio receivers.")),
+    ModuleInfo("world_ptt", N_("Talk"), "lw-ptt-symbolic",
+               N_("Join a voice server and talk with people over the internet, like with a walkie-talkie. "
+                  "Hold the TALK key or Space to speak.")),
+    ModuleInfo("world_map", N_("Map"), "lw-globe-symbolic",
+               N_("Public receivers and voice servers on a map. Click one to see what it is, then connect.")),
+    ModuleInfo("find", N_("Find receivers"), "system-search-symbolic",          # opened from Listen, no tab of its own
                N_("Find: public receivers near you, and which of them really have airports, ports, railway "
                   "and more.")),
 )

@@ -267,9 +267,9 @@ CATALOG: dict[str, str] = {
     "{km} km": "{km} km",
     "Find a public KiwiSDR receiver": "Znajdź publiczny odbiornik KiwiSDR",
     "Real audio from the receiver you choose: from the public list (downloaded only when you open it) or by "
-    "typing its address. No receiver is scanned or contacted automatically.":
+    "typing its address. While Listen is open, a few nearby receivers are asked whether they have a free place.":
         "Prawdziwy dźwięk z wybranego przez Ciebie odbiornika: z publicznej listy (pobieranej dopiero po jej "
-        "otwarciu) albo po wpisaniu adresu. Żaden odbiornik nie jest skanowany ani kontaktowany automatycznie.",
+        "otwarciu) albo po wpisaniu adresu. Gdy otwarta jest strona Słuchaj, aplikacja pyta kilka pobliskich odbiorników o wolne miejsce.",
     # tab tooltips
     "Talk: connect to a voice server and talk with people around the world in its channels. Hold the TALK key "
     "or Space to speak – over the internet, not over a radio.":
@@ -1076,8 +1076,8 @@ CATALOG: dict[str, str] = {
         'Kolej w pobliżu: {place}',
     'When your channel is quiet, hops to another train channel of this band where somebody is talking.':
         'Gdy na Twoim kanale jest cisza, przeskakuje na inny kanał pociągowy w tym paśmie, na którym ktoś mówi.',
-    'Channels R1–R7 are the same in all of Poland. Which line uses which comes from hobbyist lists and may be out of date. Lines with digital GSM-R cannot be heard.':
-        'Kanały R1–R7 są takie same w całej Polsce. Przypisanie linii do kanałów pochodzi z list hobbystów i może być nieaktualne. Linii z cyfrowym GSM-R nie da się słuchać.',
+    'Channels R1–R7 are the same in all of Poland. Which line uses which comes from a hobbyist list of 2011 and may be out of date. Lines with digital GSM-R cannot be heard.':
+        'Kanały R1–R7 są takie same w całej Polsce. Przypisanie linii do kanałów pochodzi z listy hobbystów z 2011 roku i może być nieaktualne. Linii z cyfrowym GSM-R nie da się słuchać.',
     # v0.0.11: FIND tab
     "{n} near {place}": "{place} i okolice: {n}",
     "Nothing matches. Clear the search, turn off “Only with free places” or choose all types.":
@@ -1187,4 +1187,294 @@ CATALOG: dict[str, str] = {
     'Enlarge': 'Powiększ',
     'A taller or a lower spectrum': 'Wyższe albo niższe widmo',
     'Make smaller': 'Zmniejsz',
+    # v0.0.12: Listen / Talk / Map
+    "Railway, ports, airports and more near you, live from public radio receivers.":
+        "Kolej, porty, lotniska i inne w Twojej okolicy, na żywo z publicznych odbiorników radiowych.",
+    "Talk":
+        "Rozmawiaj",
+    "Join a voice server and talk with people over the internet, like with a walkie-talkie. Hold the TALK key or Space to speak.":
+        "Dołącz do serwera i rozmawiaj z ludźmi przez internet, jak przez krótkofalówkę. Mówisz, gdy trzymasz przycisk MÓW albo Spację.",
+    "Public receivers and voice servers on a map. Click one to see what it is, then connect.":
+        "Publiczne odbiorniki i serwery rozmów na mapie. Kliknij punkt, aby zobaczyć, co to jest, a potem się połącz.",
+    "Demonstration content":
+        "Treści pokazowe (demo)",
+    "Show made-up channels and spectrum":
+        "Pokazuj zmyślone kanały i widmo",
+    "The demo panel of the first versions: invented channels and people, labelled DEMO. Nothing in it is real. Applied after restarting.":
+        "Panel demo z pierwszych wersji: wymyślone kanały i osoby, z oznaczeniem DEMO. Nic w nim nie jest prawdziwe. Działa po ponownym uruchomieniu.",
+    "Listening (KiwiSDR, OpenWebRX)":
+        "Słuchanie (KiwiSDR, OpenWebRX)",
+    "Talking (Mumble, FRN)":
+        "Rozmowy (Mumble, FRN)",
+    "Made-up channels, people and a synthetic spectrum appear only when you switch them on under “Demonstration content”, made-up map stations only without live data.":
+        "Zmyślone kanały, osoby i sztuczne widmo pojawiają się tylko po włączeniu w „Treści pokazowe (demo)”, a zmyślone stacje na mapie tylko bez danych na żywo.",
+    "Restart Linux Waves to change the demonstration content":
+        "Uruchom Linux Waves ponownie, aby zmienić treści pokazowe",
+    "Listen plays real audio from a public receiver you choose; Talk connects you with real people on a voice server you choose. Linux Waves never keys a radio itself; servers linked to radio gateways are marked.":
+        "Słuchaj odtwarza prawdziwy dźwięk z wybranego publicznego odbiornika, a Rozmawiaj łączy z prawdziwymi ludźmi na wybranym serwerze. Linux Waves sam nigdy nie włącza nadajnika; serwery połączone z bramkami radiowymi są oznaczone.",
+    "Train drivers and dispatchers. Short calls with silence in between.":
+        "Maszyniści i dyżurni ruchu. Krótkie rozmowy, a między nimi cisza.",
+    "Ports and ships":
+        "Porty i statki",
+    "Harbour masters and ships. Quiet for minutes, then a short call.":
+        "Kapitanaty portów i statki. Kilka minut ciszy, potem krótka rozmowa.",
+    "Towers and pilots. You hear most when aircraft take off and land.":
+        "Wieże i piloci. Najwięcej słychać, gdy samoloty startują i lądują.",
+    "No list for this place yet. Receivers near you may still have it.":
+        "Dla tego miejsca nie ma jeszcze listy. Odbiorniki w pobliżu mogą to jednak mieć.",
+    "Search the public receivers by name or city, or type an address":
+        "Szukaj publicznych odbiorników po nazwie lub mieście albo wpisz adres",
+    "All channels and receivers…":
+        "Wszystkie kanały i odbiorniki…",
+    "Back to the start page":
+        "Wróć na stronę startową",
+    "Looking for a receiver…":
+        "Szukam odbiornika…",
+    "Play again":
+        "Włącz ponownie",
+    "Stop":
+        "Zatrzymaj",
+    "When your channel is quiet, moves to another one of the same kind where somebody is talking":
+        "Gdy na Twoim kanale jest cisza, przechodzi na inny kanał tego samego rodzaju, na którym ktoś mówi",
+    "Sound":
+        "Dźwięk",
+    "Volume":
+        "Głośność",
+    "then hold the key or Space and speak":
+        "potem przytrzymaj przycisk albo Spację i mów",
+    "NOT CONNECTED":
+        "NIE POŁĄCZONO",
+    "Join a server first":
+        "Najpierw dołącz do serwera",
+    "You are listening. The frequency and the bands are under “Show spectrum”.":
+        "Słuchasz. Częstotliwość i pasma są pod przyciskiem „Pokaż widmo”.",
+    "Somebody is talking now":
+        "Ktoś teraz mówi",
+    "Quiet. This line may be digital by now, and digital radio cannot be heard.":
+        "Cisza. Ta linia może być już cyfrowa, a cyfrowego radia nie da się usłyszeć.",
+    "Quiet on the channel. That is normal: calls are short.":
+        "Cisza na kanale. To normalne: rozmowy są krótkie.",
+    "{n} s ago":
+        "{n} s temu",
+    "{n} min ago":
+        "{n} min temu",
+    "Quiet on the channel. Last voice: {ago}.":
+        "Cisza na kanale. Ostatni głos: {ago}.",
+    "does not answer":
+        "nie odpowiada",
+    "needs a free FRN account":
+        "wymaga darmowego konta FRN",
+    "nobody there now":
+        "teraz pusto",
+    "The whole list, also outside Poland, with filters":
+        "Cała lista, także spoza Polski, z filtrami",
+    "linked to real radio":
+        "połączony z prawdziwym radiem",
+    "Who do you want to talk to?":
+        "Z kim chcesz porozmawiać?",
+    "Leave":
+        "Rozłącz się",
+    "Join":
+        "Dołącz",
+    "Spectrum, tuning, frequency, mode and band of the receiver":
+        "Widmo, strojenie, częstotliwość, tryb i pasmo odbiornika",
+    "Hide spectrum":
+        "Ukryj widmo",
+    "Show spectrum":
+        "Pokaż widmo",
+    "Nothing is connected":
+        "Nic nie jest połączone",
+    "No spectrum: {why}":
+        "Brak widma: {why}",
+    "Could not connect":
+        "Nie udało się połączyć",
+    "The receiver stands near {town}, {km} km away: you hear the trains there.":
+        "Odbiornik stoi {km} km stąd (okolica: {town}). Słychać pociągi stamtąd, nie z Twojej okolicy.",
+    "This receiver's tuner is locked: its band cannot be changed.":
+        "Ten odbiornik ma zablokowaną zmianę pasma.",
+    "Trains around {town}":
+        "Pociągi w okolicy: {town}",
+    # v0.0.12: cards with pictures and free places, the Talk page
+    "in Gdynia":
+        "w Gdyni",
+    "from Gdynia":
+        "z Gdyni",
+    "near Warszawa":
+        "pod Warszawą",
+    "from near Warszawa":
+        "spod Warszawy",
+    "in Krosno":
+        "w Krośnie",
+    "from Krosno":
+        "z Krosna",
+    "near Gorlice":
+        "pod Gorlicami",
+    "from near Gorlice":
+        "spod Gorlic",
+    "near Poznań":
+        "pod Poznaniem",
+    "from near Poznań":
+        "spod Poznania",
+    "CB and PMR":
+        "CB i PMR",
+    "Drivers on CB (27 MHz, AM in Poland, channel 19) and licence-free PMR446 walkie-talkies (446.0–446.2 MHz, FM). Both have a short range: you hear what is near the receiver.":
+        "Kierowcy na CB (27 MHz, w Polsce AM, kanał 19) i krótkofalówki PMR446 bez pozwolenia (446,0–446,2 MHz, FM). Mają mały zasięg: słychać to, co jest blisko odbiornika.",
+    "drivers, walkie-talkies":
+        "kierowcy, krótkofalówki",
+    "CB channel 19 – drivers (27.180 MHz)":
+        "CB kanał 19 – kierowcy (27,180 MHz)",
+    "Rooms":
+        "Pokoje",
+    "Open to everyone":
+        "Dla wszystkich",
+    "Private":
+        "Prywatne",
+    "Favourites":
+        "Ulubione",
+    "free":
+        "wolne",
+    "taken":
+        "zajęte",
+    "All receivers":
+        "Wszystkie odbiorniki",
+    "Search by city or name":
+        "Szukaj po mieście lub nazwie",
+    "Wait for a place":
+        "Czekaj na miejsce",
+    "Asks the receivers near you once a minute and plays when one has a free place":
+        "Co minutę pyta odbiorniki w okolicy i włącza dźwięk, gdy zwolni się miejsce",
+    "waiting for a free place":
+        "czekam na wolne miejsce",
+    "Stop waiting":
+        "Nie czekaj",
+    "playing":
+        "gra teraz",
+    "Conversations in your area":
+        "Rozmowy w okolicy",
+    "Drivers and walkie-talkies":
+        "Kierowcy i krótkofalówki",
+    "World radio":
+        "Radio świata",
+    "Stations on short wave":
+        "Stacje na krótkich falach",
+    "Connects to the nearest short-wave receiver with a free place. Then click a bright line on the spectrum to hear that station.":
+        "Łączy z najbliższym odbiornikiem fal krótkich, który ma wolne miejsce. Potem kliknij jasną linię na wykresie, żeby usłyszeć tę stację.",
+    "No short-wave receiver has a free place now. Try again in a moment.":
+        "Żaden odbiornik fal krótkich nie ma teraz wolnego miejsca. Spróbuj za chwilę.",
+    "Asking once a minute. It will play as soon as somebody leaves.":
+        "Sprawdzam co minutę. Włączę, gdy ktoś wyjdzie.",
+    "Almost always works":
+        "Prawie zawsze działa",
+    "Satellites…":
+        "Satelity…",
+    "no receiver near you":
+        "brak odbiornika w okolicy",
+    "no receiver":
+        "brak odbiornika",
+    "Short wave, {band}. Click a bright line on the spectrum to hear that station.":
+        "Fale krótkie, {band}. Kliknij jasną linię na wykresie, żeby usłyszeć tę stację.",
+    "full":
+        "pełny",
+    "Play when a place is free":
+        "Włącz, gdy się zwolni",
+    "The receiver is {km} km away: you hear what is going on there.":
+        "Odbiornik stoi {km} km stąd: słychać to, co dzieje się tam.",
+    "Listen {from_where}":
+        "Słuchaj {from_where}",
+    "There is a free receiver {where}, {km} km away":
+        "Wolny jest odbiornik {where}, {km} km stąd",
+    "It is the only receiver near you":
+        "To jedyny odbiornik w okolicy",
+    "The receiver may be switched off now":
+        "Odbiornik może być teraz wyłączony",
+    "All {n} receivers near you are taken":
+        "Wszystkie odbiorniki w okolicy ({n}) są zajęte",
+    "The only receiver near you; places: {n}":
+        "Jedyny odbiornik w okolicy, liczba miejsc: {n}",
+    "Checking where there is a free place…":
+        "Sprawdzam, gdzie jest wolne miejsce…",
+    "Pick who to talk to":
+        "Wybierz, z kim chcesz rozmawiać",
+    "you are talking":
+        "mówisz",
+    "listening":
+        "słucha",
+    "Who is here":
+        "Kto tu jest",
+    "{name} (you)":
+        "{name} (Ty)",
+    "Linked to real radio: what you say may go out on the air.":
+        "Połączony z prawdziwym radiem: to, co powiesz, może pójść w eter.",
+    "You can also hold Space. Your voice goes to the voice server.":
+        "Możesz też przytrzymać Spację. Twój głos trafia na serwer rozmów.",
+    "Now they hear you":
+        "Teraz słychać Ciebie",
+    "Hold and speak, let go to listen":
+        "Przytrzymaj i mów, puść, żeby słuchać",
+    "Noise, echo and more…":
+        "Szumy, echo i więcej…",
+    "in Polish":
+        "po polsku",
+    "in English":
+        "po angielsku",
+    "in German":
+        "po niemiecku",
+    "in French":
+        "po francusku",
+    "Conversations in Polish":
+        "Rozmowy po polsku",
+    "People with walkie-talkies and computers, all over Poland.":
+        "Ludzie z krótkofalówkami i przy komputerach, z całej Polski.",
+    "The internet network of Polish CB radio stations.":
+        "Internetowa sieć polskich stacji CB.",
+    "Servers in other countries, mostly in English.":
+        "Serwery w innych krajach, najczęściej po angielsku.",
+    "All servers":
+        "Wszystkie serwery",
+    "The whole list, with filters":
+        "Cała lista z filtrami",
+    "I have a server address":
+        "Mam adres serwera",
+    "Type the address from your friends":
+        "Wpisz adres od znajomych",
+    "Microphone and sound":
+        "Mikrofon i dźwięk",
+    "Volume, noise, echo":
+        "Głośność, szumy, echo",
+    "Create an account and join":
+        "Załóż konto i dołącz",
+    "Like a walkie-talkie, only over the internet: one person talks, the others listen.":
+        "Jak krótkofalówka, tylko przez internet: jedna osoba mówi, reszta słucha.",
+    "More":
+        "Więcej",
+    "Silence? Often nobody is at the computer. Try in the evening.":
+        "Cisza? Bywa, że nikogo nie ma przy komputerze. Spróbuj wieczorem.",
+    "Room: {room}":
+        "Pokój: {room}",
+    "TALKING":
+        "MÓWISZ",
+    "Updates":
+        "Aktualizacje",
+    "Tell me about new versions":
+        "Informuj o nowych wersjach",
+    "Asks GitHub once a day for the number of the latest release. Nothing is downloaded or installed by itself.":
+        "Raz dziennie pyta GitHub o numer najnowszego wydania. Nic nie pobiera się ani nie instaluje samo.",
+    "Installed version: {number}":
+        "Zainstalowana wersja: {number}",
+    "Check now":
+        "Sprawdź teraz",
+    "Asking GitHub…":
+        "Pytam GitHub…",
+    "GitHub did not answer. Try again later.":
+        "GitHub nie odpowiedział. Spróbuj później.",
+    "Version {number} is out":
+        "Jest nowa wersja {number}",
+    "Download":
+        "Pobierz",
+    "You have the latest version":
+        "Masz najnowszą wersję",
+    "New version {number}: download":
+        "Nowa wersja {number}: pobierz",
+    "Opens the download page in your browser":
+        "Otwiera stronę pobierania w przeglądarce",
 }

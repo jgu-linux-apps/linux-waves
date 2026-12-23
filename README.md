@@ -2,9 +2,15 @@
 
 **Global Radio Communication & SDR Platform** for Ubuntu GNOME, part of the JGu Linux Apps series.
 
-Linux Waves looks and behaves like a modern radio station: push-to-talk channels, a world map of stations
-and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk) key.
+Listen to railway, ports and airports near you through public radio receivers, talk with people over the internet
+like with a walkie-talkie, and see the receivers and voice servers on a map.
 
+> **Version 0.0.12: Listen first.** The app opens on three cards with moving pictures, **Railway**, **Ports and
+> ships** and **Airports**, that say whether a receiver has a free place before you click, or wait for one for you. The
+> tabs are **Listen**, **Talk** and **Map**. One bar at the bottom shows what plays and why it may be silent. Railway
+> lines of all Poland are listed, and the app tells you when a newer version is out. The made-up demo content is off
+> unless you ask for it.
+>
 > **Version 0.0.11: a tab for finding receivers.** Say what you want to hear, and **FIND** asks the receivers
 > nearest to you which of them have it, with a clear message at every step. City names work in Polish too
 > (Warszawa, Gdynia, Praga).
@@ -37,26 +43,47 @@ and receivers, a spectrum analyzer with waterfall, and a big red **MÓW** (talk)
 
 | Aurora Dark | Aurora Light |
 |---|---|
-| ![WORLD PTT with the live map](docs/screenshots/world-ptt-live-map-pl.png) | ![Live map, Aurora Light](docs/screenshots/world-map-live-light-pl.png) |
-| ![Aurora Dark](docs/screenshots/aurora-dark.png) | ![Aurora Light](docs/screenshots/aurora-light.png) |
-| ![WORLD SDR, Polish](docs/screenshots/world-sdr-kiwisdr-pl.png) | ![WORLD SDR, English](docs/screenshots/world-sdr-kiwisdr-light.png) |
+| ![Talk](docs/screenshots/talk-pl.png) | ![Live map, Aurora Light](docs/screenshots/world-map-live-light-pl.png) |
+| ![Listen, Aurora Dark, Polish](docs/screenshots/aurora-dark.png) | ![Listen, Aurora Light, English](docs/screenshots/aurora-light.png) |
+| ![Receiver details, Polish](docs/screenshots/world-sdr-kiwisdr-pl.png) | ![Receiver details, English](docs/screenshots/world-sdr-kiwisdr-light.png) |
 
 | Find receiver · real spectrum (KiwiSDR) | Real spectrum (OpenWebRX) |
 |---|---|
 | ![Find receiver](docs/screenshots/find-receiver-pl.png) | ![Real spectrum from a public OpenWebRX](docs/screenshots/world-sdr-openwebrx-pl.png) |
-| ![Real spectrum from a public KiwiSDR](docs/screenshots/world-sdr-real-spectrum-pl.png) | |
+| ![Real spectrum from a public KiwiSDR](docs/screenshots/world-sdr-real-spectrum-pl.png) | ![Talk, before joining](docs/screenshots/talk-cards-pl.png) |
 
-*The live-map screenshots show the real voice servers and public receivers. Screenshots other than* Find receiver
-*still show the AUDIO CONTROL tab that FIND replaced. The two real-spectrum screenshots
-show the layout before 0.0.9; they are connected to the public KiwiSDR F5LFE (7.1 MHz, levels in dBm) and to the public OpenWebRX SP2SDK in Gdynia
-(on the band its owner set, levels in dB relative to the receiver's full scale). The other two WORLD SDR
-screenshots are connected to a local test receiver (127.0.0.1).*
+*The lists and the map show real voice servers and public receivers. The Talk screenshot with the red key is connected to a local test
+voice server, the two receiver-details screenshots to a local test receiver (127.0.0.1). The two real-spectrum
+screenshots show the layout before 0.0.9; they are connected to the public KiwiSDR F5LFE (7.1 MHz, levels in dBm) and
+to the public OpenWebRX SP2SDK in Gdynia (on the band its owner set, levels in dB relative to the receiver's full scale).*
 
 | Airports near you | Ports near you | Railway near you |
 |---|---|---|
 | ![Airports](docs/screenshots/listen-airports-pl.png) | ![Ports](docs/screenshots/listen-ports-pl.png) | ![Railway](docs/screenshots/listen-railway-pl.png) |
 
-*Not connected in these three: the lists are real, the spectrum and the signal meter are labelled demo data.*
+*Not connected in these three: they show what can be picked near Gdańsk.*
+
+## New in v0.0.12: Listen, Talk, Map
+
+- **Listen** opens first. Each card says whether a receiver nearby is **free** or **full**. Its large button starts
+  playing and moves to the channel where somebody is talking; the list below plays just one place. Lines that are or may
+  be digital are last, with a warning. *All channels and receivers…* opens the full list.
+- **Everything nearby is full?** The button then names a farther place (*Listen from Krosno*): you hear what goes on
+  there, not at home. Or let the app wait: *Play when a place is free* asks once a minute and starts by itself.
+- **Almost always works**: *Radio amateurs*, *CB and PMR*, *World radio* (stations on short wave), and *All receivers*,
+  the finder (the former FIND tab), also for a typed address.
+- **Moving pictures** are calm, and livelier where somebody talks. They stop with the system's animations setting.
+- **Now playing** along the bottom: the station, the sound level, volume, **Stop** or **Play again**, and one line that
+  says whether somebody talks, or that silence is normal and when the last voice was. **Show spectrum** opens the
+  spectrum, waterfall, tuning dial, frequency, mode and band.
+- **Talk**: three cards, *In Polish*, *CB radio* and *The world*, with the number of people online and **Join**. On a
+  server the big TALK key is in the middle, rooms on the left, and on the right who is there and who talks. *Noise, echo
+  and more…* holds the rare settings. Elsewhere the key is not shown and Space does not transmit.
+- **New versions**: once a day the app asks GitHub for the number of the latest release and shows a newer one at the
+  bottom right, with a link to the download page. It never downloads or installs anything. Settings → *Updates*.
+- **Demonstration content** (made-up channels, people and spectrum) is off. Settings → *Demonstration content* shows the
+  old demo panel again after a restart. Older sections below call the tabs WORLD SDR (now Listen), WORLD PTT (now
+  Talk), WORLD MAP (now Map) and FIND.
 
 ## New in v0.0.11: find receivers
 
@@ -100,8 +127,11 @@ screenshots are connected to a local test receiver (127.0.0.1).*
   frequencies (OurAirports, 10 800 airfields worldwide). Receivers are looked for within 120 km. AM.
 - **Ports** (Poland): marine channels of the harbour masters, vessel traffic services, sea rescue and channel 16,
   from the port regulations. Receivers within 60 km. FM. Some ports share a channel.
-- **Railway** (Poland): the analogue train channels R1–R7, and the lines around Gdańsk with their channel. Lines
-  on digital **GSM-R** (Gdańsk – Gdynia and others since December 2025) are marked: they cannot be heard.
+- **Railway** (Poland): the analogue train channels R1–R7, and about 170 sections of line all over the country with
+  their channel. The channels come from a hobbyist list of 2011, so some may have changed. Lines on digital **GSM-R**
+  (Warsaw – Gdańsk, Warsaw – Poznań, Wrocław – Opole and others since December 2025 and March 2026) are marked: they
+  cannot be heard. Only a few public receivers in Poland have the railway band (Gdynia, Marki near Warsaw, Krosno), and
+  they have 2 to 5 places each. When the receiver is not near you, the card says where it stands.
 - **Listen** connects to a nearby public OpenWebRX receiver, moves it to the right band and tunes it. The
   receiver has one tuner for everybody, so Linux Waves asks first when other people are listening.
 - **Follow the voice**: when your frequency is quiet, hops to a listed frequency in the same band where the
@@ -181,6 +211,8 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 
 ## Real or demo?
 
+The demo column applies only when *Demonstration content* is switched on; the demo map only without live data.
+
 | Part | Real | Demo (labelled) |
 |---|---|---|
 | WORLD PTT channels and users | after **Connect** to a Mumble or FRN server | before connecting |
@@ -239,7 +271,7 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 - **Certificates**: servers with a public certificate are verified normally; a self-signed certificate
   (common on community servers) is trusted on first use and pinned, and a later change is refused.
 - Clear errors: server full, password needed, name in use, unreachable, connection lost, removed.
-- **Disconnect** returns to the demo channels. Nothing connects automatically at start-up.
+- **Disconnect** leaves the server. Nothing connects automatically at start-up.
 
 ## New in v0.0.2
 
@@ -267,8 +299,7 @@ local services need a VHF/UHF receiver, and those are mostly **OpenWebRX** recei
 
 ## Features (since v0.0.1)
 
-- **Top bar**: logo, WORLD PTT / WORLD SDR / WORLD MAP / FIND navigation, global
-  RX / TX / OFFLINE status, themed title bar.
+- **Top bar**: logo, Listen / Talk / Map, RX / TX status while connected, settings, help, themed title bar.
 - **Channels**: public, private and favourite channels with search; active users with country flags and status.
 - **Global Radio Map**: offline vector world map (Natural Earth). PTT stations (blue) and SDR receivers
   (amber) are told apart in the legend; dashed lines are illustrative demo links. Drag to pan, scroll / `+` `−`
@@ -303,10 +334,10 @@ No telemetry. Accounts only where a network needs one (FRN), and only your own.
 
 ## Install and remove
 
-Download `linux-waves_0.0.11_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
+Download `linux-waves_0.0.12_all.deb` from [Releases](https://github.com/jgu-linux-apps/linux-waves/releases), then:
 
 ```bash
-sudo apt install ./linux-waves_0.0.11_all.deb
+sudo apt install ./linux-waves_0.0.12_all.deb
 ```
 
 ```bash
@@ -332,7 +363,7 @@ A saved FRN password stays in the GNOME keyring until you remove it: open **Pass
 ## Build the .deb
 
 ```bash
-packaging/build_deb.sh        # -> dist/linux-waves_0.0.11_all.deb
+packaging/build_deb.sh        # -> dist/linux-waves_0.0.12_all.deb
 ```
 
 ## Keyboard
@@ -398,6 +429,14 @@ closed: the receiver connection, audio and microphone meter stop with the app.
   request to `<receiver>/status.json` and, on Connect, one WebSocket (`<receiver>/ws/`) carrying audio,
   spectrum and level until you disconnect, the receiver's session limit ends it, or you quit.
 
+- **New version check** (v0.0.12), once a day and on *Check now*: one request to
+  `https://api.github.com/repos/jgu-linux-apps/linux-waves/releases/latest`. GitHub sees your IP address and the app's
+  name and version, nothing else is sent. Settings → *Updates* turns it off.
+- **Free places** on the Listen page (v0.0.12), when *Live map* is on: while the page is open, up to about ten
+  OpenWebRX receivers (those known to carry these bands and the nearest others) get one `status.json` request and, when
+  they have a fitting band, one short WebSocket visit that ends as soon as the receiver says whether there is room. No
+  audio is requested and no band is switched. At most once in five minutes each; once a minute for a receiver you asked
+  the app to wait for. The receiver you are listening to is not asked.
 - **Listen** in the Airports, Ports and Railway tiles (v0.0.8): one `status.json` request to each of up to five
   receivers near that place, nearest first, until one has the frequency; then a connection to that one. The
   answers are kept until you quit.

@@ -1,4 +1,8 @@
-"""Main window: top bar, channels, map + spectrum, radio controls, status bar."""
+"""Main window: Listen, Talk and Map, the now-playing bar and a status line.
+
+v0.0.12: the app opens on Listen (home_view.py). Its second page ("details") holds the receiver panel, spectrum and
+dial. The channel column and the TALK key belong to Talk. The made-up panel of the first versions is shown only in
+demo mode (Settings, or no network): there Talk is the old dashboard and the app opens on it."""
 from __future__ import annotations
 
 import logging
@@ -17,19 +21,23 @@ from core.i18n import N_, _  # noqa: E402
 from core.events import Topic  # noqa: E402
 from core.models import (LIVE_STATION_ID, AudioLevel, AudioSettings, Channel, RadioState, ReceiverState,  # noqa: E402
                          Protocol, PttLink, PttState, ReceiverStatus, SpectrumFrame, Station, StationKind)
+from modules import updates  # noqa: E402
 from core.version import APP_NAME, VERSION  # noqa: E402
 from modules import NAVIGATION  # noqa: E402
 from modules.world_sdr.smeter import s_meter, s_meter_dbm  # noqa: E402
 
 from .channel_header import ChannelHeader  # noqa: E402
 from .channels_panel import ChannelsPanel  # noqa: E402
+from .home_view import HomeView  # noqa: E402
 from .map_view import MapPanel  # noqa: E402
+from .people import PeopleList  # noqa: E402
 from .radio_panel import RadioPanel  # noqa: E402
 from .receiver_finder import ReceiverFinder  # noqa: E402
 from .receiver_panel import ReceiverPanel  # noqa: E402
 from .spectrum_view import SpectrumPanel  # noqa: E402
+from .talk_view import TalkView  # noqa: E402
 from .theme import THEME_LABELS  # noqa: E402
-from .widgets import LogoMark  # noqa: E402
+from .widgets import LevelMeter, LogoMark  # noqa: E402
 
 if TYPE_CHECKING:
     from app.context import AppContext
@@ -71,7 +79,10 @@ class MainWindow(Adw.ApplicationWindow):
         self._subs = []
         self._playback_level = 0.0
         self._live_key: tuple = ()
-        self._tab = "world_ptt"
+        self._home_key: tuple = ()
+        self.demo = ctx.demo()
+        self._tab = "world_ptt" if self.demo else "world_sdr"
+        self._listen_page = "home"                   # or "details": receiver panel, spectrum, dial
         self._dir_cache: tuple = (None, [])
         self._mic_level = 0.0
         self._ptt_shown: tuple = ()
@@ -79,7 +90,10 @@ class MainWindow(Adw.ApplicationWindow):
         view = Adw.ToolbarView(top_bar_style=Adw.ToolbarStyle.FLAT, bottom_bar_style=Adw.ToolbarStyle.FLAT)
         view.add_css_class("lw-root")
         view.add_top_bar(self._build_topbar(pal))
-        view.set_content(self._build_body(pal))
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        body.append(self._build_body(pal))
+        body.append(self.now)
+        view.set_content(body)
         view.add_bottom_bar(self._build_statusbar())
         self.set_content(view)
         self._build_breakpoints()
@@ -90,6 +104,7 @@ class MainWindow(Adw.ApplicationWindow):
                        bus.subscribe(Topic.CHANNEL_SELECTED, self._on_channel),
                        bus.subscribe(Topic.SPECTRUM_FRAME, self._on_frame),
                        bus.subscribe(Topic.SPECTRUM_SOURCE, self._on_spectrum_source),
+                       bus.subscribe(Topic.UPDATE, self.show_update),
                        bus.subscribe(Topic.RECEIVER_STATE, self._on_receiver),
                        bus.subscribe(Topic.DIRECTORY_LOADED, self._on_directory),
                        bus.subscribe(Topic.AUDIO_LEVEL, self._on_audio_level),
@@ -111,7 +126,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._update_uptime()
 
         self.channels.set_channels(ctx.channels.all(), ctx.channels.favorites())
-        self.channels.set_users(ctx.channels.users)
+        self._set_users()
         self.map.canvas.set_data(ctx.stations, ctx.links)
         self._refresh_community()
         if ctx.map_live():               # real voice servers at once (positions are built in), counts follow
@@ -121,6 +136,12 @@ class MainWindow(Adw.ApplicationWindow):
         if ctx.channels.current:
             self._on_channel(ctx.channels.current)
         self._on_radio_state(ctx.radio.state)
+        self.radio.set_gated(not self.demo)
+        if not self.demo:
+            self.channels.set_beside_servers()
+        self._refresh_conn_label()
+        self.tab_buttons[self._tab].set_active(True)
+        self._show_tab()
 
     # ------------------------------------------------------------------ build
     def _build_topbar(self, pal) -> Gtk.Widget:
@@ -140,7 +161,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.tab_labels: list[Gtk.Label] = []
         first = None
         for m in NAVIGATION:
-            b = Gtk.ToggleButton(css_classes=["lw-tab"])
+            b = Gtk.ToggleButton(css_classes=["lw-tab"], visible=m.id != "find")     # the finder opens from Listen
             box = Gtk.Box(spacing=9)
             box.append(Gtk.Image(icon_name=m.icon))
             lbl = Gtk.Label(label=_(m.title))
@@ -162,14 +183,32 @@ class MainWindow(Adw.ApplicationWindow):
         self.status_pill.append(Gtk.Box(css_classes=["lw-dot"], valign=Gtk.Align.CENTER))
         self.status_label = Gtk.Label(label=_(STATUS_TEXT[RadioState.IDLE]))
         self.status_pill.append(self.status_label)
-        self.status_pill.set_tooltip_text(_("Radio state. TALK is real when connected to a voice server (demo channels otherwise); "
-                                          "WORLD SDR receives real audio."))
+        for button in self._settings_buttons():
+            bar.pack_end(button)
         bar.pack_end(self.status_pill)
         return bar
 
+    def _settings_buttons(self) -> list[Gtk.Widget]:
+        """Right to left, as Gtk packs them: help, settings."""
+        helpb = Gtk.Button(css_classes=["lw-bar-btn"], tooltip_text=_("Help and about (F1)"), valign=Gtk.Align.CENTER)
+        hb = Gtk.Box(spacing=8)
+        hb.append(Gtk.Image(icon_name="help-about-symbolic"))
+        self.help_label = Gtk.Label(label=_("Help"))
+        hb.append(self.help_label)
+        helpb.set_child(hb)
+        helpb.set_action_name("app.about")
+        settings = Gtk.Button(css_classes=["lw-bar-btn"], tooltip_text=_("Settings (Ctrl+,)"), valign=Gtk.Align.CENTER)
+        sb = Gtk.Box(spacing=8)
+        sb.append(Gtk.Image(icon_name="emblem-system-symbolic"))
+        self.settings_label = Gtk.Label(label=_("Settings"))
+        sb.append(self.settings_label)
+        settings.set_child(sb)
+        settings.set_action_name("app.preferences")
+        return [helpb, settings]
+
     def _build_body(self, pal) -> Gtk.Widget:
         ctx = self.ctx
-        body = Gtk.Box(spacing=10, margin_start=10, margin_end=10, margin_top=10, margin_bottom=10)
+        body = Gtk.Box(spacing=10, margin_start=10, margin_end=10, margin_top=10, margin_bottom=10, vexpand=True)
         self.channels = ChannelsPanel(on_select=lambda cid: ctx.channels.select(cid),
                                       on_favorite=ctx.toggle_favorite, on_find_server=self.open_server_finder,
                                       on_disconnect=ctx.ptt_disconnect,
@@ -188,11 +227,17 @@ class MainWindow(Adw.ApplicationWindow):
         center.append(self.header)
         self.receiver = ReceiverPanel(ctx)
         self.receiver.set_visible(False)            # shown in the WORLD SDR tab
-        self.now = self.receiver.listen.now         # what plays and Disconnect: on top in every tab that needs it
+        self.now = self.receiver.listen.now         # what plays, Stop, volume: the bar along the bottom
+        for side in ("start", "end", "bottom"):
+            getattr(self.now, f"set_margin_{side}")(10)
         self.receiver.listen.on_voice_connect = lambda srv: self._connect_server(srv, ctx.ensure_username(), "", False)
         self.now.set_visible(False)
-        center.append(self.now)
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True)
+        self.spec_btn = Gtk.Button(css_classes=["lw-chip", "lw-home-chip"], valign=Gtk.Align.CENTER, visible=False,
+                                   tooltip_text=_("Spectrum, tuning, frequency, mode and band of the receiver"))
+        self.spec_btn.connect("clicked", self._toggle_details)
+        self.now.actions.append(self.spec_btn)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, vexpand=True,
+                               hhomogeneous=False, vhomogeneous=False)      # hidden pages must not widen the window
         self.paned = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, wide_handle=False, vexpand=True,
                                shrink_start_child=False, shrink_end_child=False)
         self.map = MapPanel(pal, on_select=self._on_station, on_connect=self._connect_station,
@@ -203,6 +248,7 @@ class MainWindow(Adw.ApplicationWindow):
         def place_changed() -> None:
             self.map.show_home()
             self.finder.refresh_place()
+            self.home.looked_up()
         self.receiver.listen.on_place = place_changed
         self.map.add_css_class("lw-panel")
         self.map.set_size_request(-1, 220)
@@ -235,9 +281,18 @@ class MainWindow(Adw.ApplicationWindow):
         dash.connect("notify::position", self._split_moved)
         self.stack.add_named(dash, "dashboard")
         self.finder = ReceiverFinder(ctx, self.receiver.connect_to, self.receiver.listen,
-                                     on_voice_servers=self.open_server_finder)
+                                     on_voice_servers=self.open_server_finder, on_back=self.show_home)
         self.receiver.on_find = lambda: self.select_tab("find")
         self.stack.add_named(self.finder, "find")
+        self.home = HomeView(ctx, self.receiver.listen, self.open_details, self.open_finder)
+        self.stack.add_named(self.home, "home")
+        self.receiver.listen.on_back = self.show_home
+        self.receiver.listen.on_marks = self.home.mark
+        self.receiver.listen.on_cancel = self.home.cancel
+        self.receiver.listen.on_searched = self.home.refresh
+        self.talk = TalkView(pal, on_join=self._community_server, on_all=self.open_server_finder,
+                             on_address=lambda: self.open_server_finder(own_address=True), on_sound=self.open_sound)
+        self.stack.add_named(self.talk, "talk")
         center.append(self.stack)
         body.append(center)
 
@@ -246,12 +301,20 @@ class MainWindow(Adw.ApplicationWindow):
                                                    ctx.settings.receiver_hush),
                                 on_press=self._ptt_press, on_release=ctx.radio.release, on_audio=ctx.set_audio,
                                 on_mic_monitor=ctx.set_mic_monitor, mic_monitor=ctx.settings.mic_monitor,
-                                live_audio=ctx.playback is not None)
+                                live_audio=ctx.playback is not None, simple=not self.demo)
+        self.people = PeopleList(pal)
+        self._key_shown = self.demo
         # fixed, narrow column (v0.0.5: about half of before); the map and the analyser take the rest
         right = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=False,
                                    child=self.radio, hexpand=False)
         right.set_size_request(RIGHT_COLUMN_WIDTH, -1)
         self.right_col = right
+        if not self.demo:                           # people above the sound; the TALK key moves (_place_key)
+            self.radio.insert_child_after(self.people, self.radio.key_card)
+            self.radio.set_vexpand(True)
+        self.now_meter = LevelMeter(pal, "green")
+        self.now.add_sound(self.now_meter, self.radio.spk_scale.get_adjustment(), self.radio.hush,
+                           self.receiver.listen.follow)
         body.append(right)
         self._paned_init = False
         self.paned.connect("notify::max-position", self._init_paned)
@@ -299,11 +362,11 @@ class MainWindow(Adw.ApplicationWindow):
         self._size_spectrum(True)
 
     def _size_spectrum(self, sdr: bool) -> None:
-        """WORLD SDR: a low strip, so that the station list gets the room; one click makes it tall."""
+        """Listen: a low strip, so that the station list gets the room; one click makes it tall."""
         big = self.ctx.settings.sdr_spectrum_big
         self.spectrum.size_btn.set_visible(sdr)
         self.spectrum.size_btn.set_label(_("Make smaller") if big else _("Enlarge"))
-        self.spectrum.set_size_request(-1, (330 if big else 150) if sdr else 170)
+        self.spectrum.set_size_request(-1, (330 if big else 150 if self.get_height() < 850 else 210) if sdr else 170)
         if sdr:
             self.rx_split.set_position(self.ctx.settings.sdr_list_height or 10000)     # clamped to what fits
 
@@ -311,13 +374,97 @@ class MainWindow(Adw.ApplicationWindow):
         return self.now.title.get_label() if self.now.has_css_class("on") else ""
 
     def _refresh_top(self) -> None:
-        """The demo channel header only where demo channels are; the now-playing card wherever something plays."""
-        playing = self.ctx.ptt_state.link in (PttLink.CONNECTED, PttLink.CONNECTING) or \
-            self.ctx.receiver_state.status in (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING,
-                                               ReceiverStatus.CONNECTED)
-        card = playing or self._tab in ("world_sdr", "world_map", "find")
-        self.now.set_visible(card)
-        self.header.set_visible(not card)
+        """What belongs to this tab and to what is connected: side columns, now-playing bar, analyser."""
+        ptt, rx = self.ctx.ptt_state.link, self.ctx.receiver_state.status
+        joined = ptt is PttLink.CONNECTED
+        playing = ptt in (PttLink.CONNECTED, PttLink.CONNECTING) or \
+            rx in (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING, ReceiverStatus.CONNECTED)
+        talk = self._tab == "world_ptt"
+        self.left_col.set_visible(talk and (self.demo or joined))
+        key = (talk and (self.demo or joined)) or (joined and self._tab == "world_map")
+        if not self.demo:
+            self._place_key(talk)
+        if not key and self._key_shown:
+            self._release_talk()                     # the TALK key leaves the screen: nobody may stay on air
+        self._key_shown = key
+        self.right_col.set_visible(key)
+        self.receiver.listen.set_talk_page(talk and not self.demo)
+        self.now.set_visible(playing or not (talk and self.demo))
+        self.header.set_visible(self.demo and talk and not playing)       # demo channel, demo signal
+        live = rx is ReceiverStatus.CONNECTED
+        details = self._tab == "world_sdr" and self._listen_page == "details"
+        self.spec_btn.set_visible(live)
+        self.spec_btn.set_label(_("Hide spectrum") if details else _("Show spectrum"))
+        if self._tab == "world_sdr":                 # without a receiver there is nothing real to draw
+            self.analyser.set_visible(self.demo or live)
+            self.spectrum.set_visible(self.demo or self.ctx.spectrum_source.kind != "demo")      # the dial stays
+        else:
+            self.analyser.set_visible(self._tab != "world_map")
+            self.spectrum.set_visible(self._tab != "world_map")
+
+    def _place_key(self, talk: bool) -> None:
+        """One TALK key: large in the middle of the Talk page, in the right column beside the map."""
+        card, slot = self.radio.key_card, self.talk.key_slot
+        self.people.set_visible(talk)
+        if (card.get_parent() is slot) == talk:
+            return
+        self._release_talk()                         # it moves under the pointer: nobody may stay on air
+        card.get_parent().remove(card)
+        if talk:
+            slot.append(card)
+            card.set_css_classes([])
+        else:
+            self.radio.prepend(card)
+            card.set_css_classes(["lw-panel"])
+
+    def open_sound(self) -> None:
+        """Microphone and sound settings before joining a server: the same controls as beside a conversation."""
+        card = self.radio.audio_card
+        if card.get_parent() is not self.radio:
+            return
+        self.radio.remove(card)
+        self.radio.extras.set_expanded(True)
+        view = Adw.ToolbarView(content=card)
+        view.add_top_bar(Adw.HeaderBar())
+        d = Adw.Dialog(title=_("Microphone and sound"), content_width=440, child=view)
+
+        def closed(_d: Adw.Dialog) -> None:
+            view.set_content(None)
+            self.radio.append(card)
+            self.radio.extras.set_expanded(False)
+        d.connect("closed", closed)
+        d.present(self)
+
+    def _set_users(self) -> None:
+        users = self.ctx.channels.users
+        self.channels.set_users(users)
+        self.people.set_users(users if self.ctx.ptt_state.link is PttLink.CONNECTED else [], self.ctx.ptt_state.username)
+
+    def show_home(self) -> None:
+        self._listen_page = "home"
+        self.select_tab("world_sdr")
+        self._show_tab()
+
+    def open_finder(self, cat_id: str = "") -> None:
+        """The receiver finder, looking for a service or (no id) at the whole list."""
+        self.select_tab("find")
+        if cat_id:
+            self.finder.services[cat_id].set_active(True)
+
+    def open_details(self, cat_id: str = "") -> None:
+        """Second page of Listen: all channels and receivers of a service, frequency, spectrum, tuning."""
+        listen = self.receiver.listen
+        self._listen_page = "details"
+        self.select_tab("world_sdr")
+        self._show_tab()
+        if cat_id or listen.cat is None:
+            listen.select(cat_id or "rail")
+
+    def _toggle_details(self, *_a: object) -> None:
+        if self._tab == "world_sdr" and self._listen_page == "details":
+            self.show_home()
+        else:
+            self.open_details()
 
     def _init_paned(self, paned: Gtk.Paned, _p: object) -> None:
         if not self._paned_init and paned.get_allocated_height() > 100:
@@ -334,28 +481,22 @@ class MainWindow(Adw.ApplicationWindow):
         self.uptime_label = Gtk.Label(label=_("Uptime: 0h 00m"), css_classes=["lw-label-dim"])
         bar.append(self.uptime_label)
         bar.append(Gtk.Box(hexpand=True))
+        self.update_btn = Gtk.Button(css_classes=["lw-update"], visible=False,
+                                     tooltip_text=_("Opens the download page in your browser"))
+        self.update_btn.connect("clicked", lambda _b: Gtk.UriLauncher.new(updates.PAGE_URL).launch(self, None, None, None))
+        bar.append(self.update_btn)
         bar.append(Gtk.Label(label=f"v{VERSION}", css_classes=["lw-label-faint"]))  # i18n: ignore
-        settings = Gtk.Button(css_classes=["lw-bar-btn"], tooltip_text=_("Settings (Ctrl+,)"))
-        sb = Gtk.Box(spacing=8)
-        sb.append(Gtk.Image(icon_name="emblem-system-symbolic"))
-        self.settings_label = Gtk.Label(label=_("Settings"))
-        sb.append(self.settings_label)
-        settings.set_child(sb)
-        settings.set_action_name("app.preferences")
-        bar.append(settings)
-        helpb = Gtk.Button(css_classes=["lw-bar-btn"], tooltip_text=_("Help and about (F1)"))
-        hb = Gtk.Box(spacing=8)
-        hb.append(Gtk.Image(icon_name="help-about-symbolic"))
-        self.help_label = Gtk.Label(label=_("Help"))
-        hb.append(self.help_label)
-        helpb.set_child(hb)
-        helpb.set_action_name("app.about")
-        bar.append(helpb)
+        self.show_update()
         return bar
+
+    def show_update(self, _version: str = "") -> None:
+        newer = self.ctx.newer_version()
+        self.update_btn.set_label(_("New version {number}: download").format(number=newer) if newer else "")
+        self.update_btn.set_visible(bool(newer))
 
     def _build_breakpoints(self) -> None:
         # Only the last matching breakpoint applies, so the narrow one repeats the wide one's setters.
-        # Four tabs with labels need about 1180 px of top bar, so the labels stay until 1260sp.
+        # The three tabs keep their names at every width (v0.0.12).
         # v0.0.7: the side columns get narrower too; with 340 px each the centre (about 600 px at least)
         # pushed the right column and the status bar out of windows below ~1320 px. Measured centre minimums
         # (Polish): header with stats ~760 px, spectrum toolbar with its source tag ~830 px (OpenWebRX).
@@ -370,14 +511,14 @@ class MainWindow(Adw.ApplicationWindow):
             bp.add_setter(self.left_col, "width-request", left)
             bp.add_setter(self.right_col, "width-request", right)
             if level == "narrow":
-                for lbl in self.tab_labels:
-                    bp.add_setter(lbl, "visible", False)
+                bp.add_setter(self.now.volume, "visible", False)     # still in the sound menu next to it
                 for lbl in self.spectrum.view_labels:                # icons with tooltips stay
                     bp.add_setter(lbl, "visible", False)
                 bp.add_setter(self.receiver.live_tag, "visible", False)
                 bp.add_setter(self.header.smeter, "content-width", 120)
-                bp.add_setter(self.settings_label, "visible", False)  # the buttons keep icon and tooltip
-                bp.add_setter(self.help_label, "visible", False)
+                bp.add_setter(self.status_label, "visible", False)   # a coloured dot with a tooltip stays
+            bp.add_setter(self.settings_label, "visible", False)     # the buttons keep icon and tooltip
+            bp.add_setter(self.help_label, "visible", False)
             bp.add_setter(self.brand_sub, "visible", False)
             bp.add_setter(self.header.stats_box, "visible", False)   # values stay in the header tooltip
             bp.add_setter(self.header.stats_sep, "visible", False)
@@ -392,6 +533,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.spectrum.canvas.set_palette(pal)
         self.dial.set_palette(pal)
         self.radio.set_palette(pal)
+        self.now_meter.set_palette(pal)
+        for view in (self.home, self.talk, self.people):
+            view.set_palette(pal)
+        self._set_users()
 
     def _on_radio_state(self, state: RadioState) -> None:
         self.radio.set_state(state)
@@ -410,6 +555,8 @@ class MainWindow(Adw.ApplicationWindow):
             kind = self.ctx.receiver_state.info.kind if self.ctx.receiver_state.info else "kiwisdr"
             text, cls = (_("RX • OPENWEBRX") if kind == "openwebrx" else _("RX • KIWISDR")), "rx"
         self.status_label.set_label(text)
+        self.status_pill.set_tooltip_text(text)
+        self.status_pill.set_visible(self.demo or live or self.ctx.ptt_state.link is PttLink.CONNECTED)
         for c in ("idle", "rx", "tx", "offline"):
             self.status_pill.remove_css_class(c)
         self.status_pill.add_css_class(cls)
@@ -423,11 +570,16 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_spectrum_source(self, src) -> None:
         previous = self.spectrum.canvas.source
+        self._refresh_top()
         self.spectrum.set_source(src)
+        if src.kind != "real":
+            for stations in self.receiver.listen.lists.values():
+                stations.quiet()
         self.receiver.spectrum_note.set_label(
             _("Spectrum below: real, from this receiver") if src.kind == "real"
             else _("Analyser is off") if src.kind == "off"
-            else _("Spectrum below: demo ({why})").format(why=src.message) if src.message
+            else _("Spectrum below: demo ({why})").format(why=src.message) if src.message and self.demo
+            else _("No spectrum: {why}").format(why=src.message) if src.message
             else _("Real spectrum appears below once connected"))
         if src.kind == "demo" and src.message and src.message != previous.message:
             self.toast(src.message)               # why the analyser shows demo data again
@@ -435,6 +587,8 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_frame(self, frame: SpectrumFrame) -> None:
         if frame.synthetic and self.ctx.spectrum_source.kind == "real":
             return                                # a late demo frame while real data run
+        if frame.synthetic and not self.demo:
+            return                                # made-up data is for the demo panel only
         self.spectrum.canvas.push(frame)
         self.dial.set_frame(frame)
         self.receiver.listen.on_frame(frame)
@@ -455,15 +609,15 @@ class MainWindow(Adw.ApplicationWindow):
     def _refresh_channels(self) -> None:
         ctx = self.ctx
         self.channels.set_channels(ctx.channels.all(), ctx.channels.favorites())
-        self.channels.set_users(ctx.channels.users)
+        self._set_users()
         if ctx.channels.current:
             self.header.set_channel(ctx.channels.current)
             self.channels.mark_current(ctx.channels.current.id)
 
     # ------------------------------------------------------------------ WORLD PTT (Mumble)
-    def open_server_finder(self, country: str = "") -> None:
+    def open_server_finder(self, country: str = "", own_address: bool = False) -> None:
         from .server_finder import ServerFinder
-        ServerFinder(self.ctx, self._connect_server, country=country).present(self)
+        ServerFinder(self.ctx, self._connect_server, country=country, own_address=own_address).present(self)
 
     def _refresh_community(self) -> None:
         from .server_finder import COMMUNITY_SHORT, LANGUAGE_LABELS, category_title
@@ -471,8 +625,10 @@ class MainWindow(Adw.ApplicationWindow):
 
         def label(srv) -> str:
             return " • ".join((category_title(catalog.category_of(srv)), _(COMMUNITY_SHORT[srv.community])))
-        servers = catalog.sort_servers(self.ctx.polish_servers(), self.ctx.server_status)
-        self.channels.community.set_servers(servers, self.ctx.server_status, label)
+        if self.demo:                             # otherwise the Talk page itself is this list
+            self.channels.community.set_servers(catalog.sort_servers(self.ctx.polish_servers(), self.ctx.server_status),
+                                                self.ctx.server_status, label)
+        self.talk.set_servers(self.ctx.voice_servers(), self.ctx.server_status, label, bool(self.ctx.settings.frn_email))
 
     def _community_server(self, server) -> None:
         if not server.connectable:          # unknown FRN net: show it in the catalogue with its explanation
@@ -498,8 +654,11 @@ class MainWindow(Adw.ApplicationWindow):
         if not self.ctx.ptt_connect(server, username, password, remember=remember):
             self.toast(_("Voice servers are not available in this build."))
 
+    def _can_talk(self) -> bool:
+        return self.demo or self.ctx.ptt_state.link is PttLink.CONNECTED
+
     def _ptt_press(self) -> None:
-        if not self.ctx.ptt_press():
+        if not self._can_talk() or not self.ctx.ptt_press():
             self.radio.ptt.held = False          # nothing started (warning shown or offline): draw it released
             self.radio.ptt.queue_draw()
 
@@ -541,6 +700,8 @@ class MainWindow(Adw.ApplicationWindow):
         if state.link is PttLink.CONNECTING:
             self.receiver.listen.cancel_search()      # a receiver found a moment later must not end this
         self.receiver.listen.update_voice(state)
+        self.talk.set_state(state)
+        self._set_users()
         self._refresh_top()
         self._mark_playing()
         self.channels.set_server(state)
@@ -570,6 +731,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.receiver.update(st)
         self.finder.on_state(st)
         self._refresh_top()
+        if (st.status, st.address, st.frequency_khz) != self._home_key:       # not on every level update
+            self._home_key = (st.status, st.address, st.frequency_khz)
+            self.home.on_state(st)
+            self.home.refresh()
         if st.status is ReceiverStatus.CONNECTED and st.frequency_khz:
             self.dial.set_frequency(st.frequency_khz * 1000)
         elif self.ctx.spectrum_source.kind == "real":
@@ -605,6 +770,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _on_directory(self, d) -> None:
         self._update_live_marker(self._live_state())
         self.map.set_real_receivers(len(self._directory_stations()))
+        self.home.looked_up()
 
     def _directory_stations(self) -> list[Station]:
         d = self.ctx.directory
@@ -679,7 +845,8 @@ class MainWindow(Adw.ApplicationWindow):
                 parts.append(_("KiwiSDR: receiving from {name} — {khz:.2f} kHz {mode}").format(
                     name=name, khz=st.frequency_khz, mode=st.mode))
         self._set_conn_text("   •   ".join(parts) if parts else
-                            _("Demo mode: simulated server EU-AMS-01, no network connection"))
+                            _("Demo mode: simulated server EU-AMS-01, no network connection") if self.demo else
+                            _("Nothing is connected"))
 
     def _set_conn_text(self, text: str) -> None:
         self.conn_label.set_label(text)
@@ -733,20 +900,28 @@ class MainWindow(Adw.ApplicationWindow):
         if not button.get_active():
             return
         self._tab = module_id
+        self._show_tab()
+        self.ctx.bus.publish(Topic.NAVIGATE, module_id)
+
+    def _show_tab(self) -> None:
+        module_id = self._tab
         self._refresh_top()
+        listen = self.tab_buttons["world_sdr"]        # the finder is a page of Listen: keep that tab lit
+        (listen.add_css_class if module_id == "find" else listen.remove_css_class)("lw-tab-parent")
         if module_id == "find":
             self.stack.set_visible_child_name("find")
             self.finder.shown()
         else:
-            self.stack.set_visible_child_name("dashboard")
+            self.stack.set_visible_child_name(
+                "home" if module_id == "world_sdr" and self._listen_page == "home" else
+                "talk" if module_id == "world_ptt" and not self.demo else "dashboard")
+            if module_id == "world_sdr":
+                self.home.refresh()
             self.map.set_visible(module_id in ("world_ptt", "world_map"))
-            self.spectrum.set_visible(module_id in ("world_ptt", "world_sdr"))
             self.receiver.set_visible(module_id == "world_sdr")
             self.dial.set_visible(module_id == "world_sdr")
-            self.analyser.set_visible(module_id != "world_map")      # else its empty box keeps half of the height
             self._size_spectrum(module_id == "world_sdr")
             self.spectrum.set_demo_modes_visible(module_id != "world_sdr")
-        self.ctx.bus.publish(Topic.NAVIGATE, module_id)
 
     def select_tab(self, module_id: str) -> None:
         self.tab_buttons[module_id].set_active(True)
@@ -766,6 +941,8 @@ class MainWindow(Adw.ApplicationWindow):
             return False
         if self._typing_widget(self.get_focus()):
             return False
+        if not self._can_talk() or not self._key_shown:
+            return False                  # no TALK key on screen: Space presses the focused button, as anywhere else
         if not self._space_down:          # ignore auto-repeat
             self._space_down = True
             self.radio.ptt.held = True
@@ -781,9 +958,12 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _on_active_changed(self, *_a: object) -> None:
         if not self.is_active():
-            self._space_down = False
-            self.radio.ptt.held = False
-            self.ctx.radio.force_release()
+            self._release_talk()
+
+    def _release_talk(self) -> None:
+        self._space_down = False
+        self.radio.ptt.held = False
+        self.ctx.radio.force_release()
 
     def _on_close(self, *_a: object) -> bool:
         self.ctx.radio.force_release()
@@ -804,12 +984,20 @@ class MainWindow(Adw.ApplicationWindow):
         st = self.ctx.radio.state
         t = time.monotonic()
         a = self.ctx.audio
+        rx = self.ctx.receiver_state.status is ReceiverStatus.CONNECTED
+        joined = self.ctx.ptt_state.link is PttLink.CONNECTED
+        self.now_meter.set_value(self._playback_level if rx or joined else 0.0)
+        if not self.demo or joined:                                    # real levels only
+            mic = (self.ctx.mic is not None and self.ctx.mic.running) or st is RadioState.TX
+            self.radio.mic_meter.set_value(self._mic_level if mic else 0.0)
+            self.radio.spk_meter.set_value(self._playback_level if rx or joined else 0.0)
+            return GLib.SOURCE_CONTINUE
         voice = abs(math.sin(t * 7.3) * math.sin(t * 2.1)) * .8 + random.random() * .2
         if self.ctx.mic is not None and self.ctx.mic.running:
             self.radio.mic_meter.set_value(self._mic_level)            # real input level (read only)
         else:
             self.radio.mic_meter.set_value(voice * a.mic_level / 100 if st is RadioState.TX else 0.0)
-        if self.ctx.receiver_state.status is ReceiverStatus.CONNECTED:
+        if rx:
             self.radio.spk_meter.set_value(self._playback_level)       # real received audio
         else:
             self.radio.spk_meter.set_value(voice * a.speaker_level / 100 if st is RadioState.RX else 0.0)

@@ -48,6 +48,11 @@ class Airfield:
     military: bool
     channels: tuple[AirChannel, ...]
     note: str = ""         # msgid shown with the name, e.g. why it cannot be heard
+    path: tuple[tuple[float, float], ...] = ()     # a railway line is not one point: heard from anywhere along it
+    reach_km: float = 0.0  # receivers up to this far instead of the service's usual distance
+
+    def distance_km(self, lat: float, lon: float) -> float:
+        return min(distance_km(lat, lon, *p) for p in self.path or ((self.lat, self.lon),))
 
 
 def channel_hz(mhz: float) -> float:
@@ -94,7 +99,8 @@ def band_for(info: ReceiverInfo | None, hz: float) -> ReceiverBand | None:
 
 def receivers_for(field: Airfield, receivers, max_km: float = RECEIVER_KM) -> list[tuple[float, PublicReceiver]]:
     """OpenWebRX receivers close enough to the airfield, nearest first (their bands may be unknown)."""
-    rows = [(distance_km(field.lat, field.lon, r.info.lat, r.info.lon), r) for r in receivers
+    max_km = field.reach_km or max_km
+    rows = [(field.distance_km(r.info.lat, r.info.lon), r) for r in receivers
             if r.info.kind == "openwebrx" and r.info.lat is not None and r.info.lon is not None]
     return sorted((x for x in rows if x[0] <= max_km), key=lambda x: x[0])
 

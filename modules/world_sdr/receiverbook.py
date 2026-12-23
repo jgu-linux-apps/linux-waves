@@ -167,8 +167,9 @@ class CombinedDirectoryService:
     """KiwiSDR (kiwisdr.com via rx.linkfanel.net) + OpenWebRX/WebSDR (receiverbook.de) as one Directory.
     One list failing does not hide the other; only both failing is an error."""
 
-    def __init__(self, kiwi: DirectoryService, book: ReceiverbookService) -> None:
-        self.kiwi, self.book = kiwi, book
+    def __init__(self, kiwi: DirectoryService, book: ReceiverbookService,
+                 extra: tuple[PublicReceiver, ...] = (), extra_source: str = "") -> None:
+        self.kiwi, self.book, self.extra, self.extra_source = kiwi, book, extra, extra_source
 
     async def load(self, force: bool = False) -> Directory:
         results = await asyncio.gather(self.kiwi.load(force), self.book.load(force), return_exceptions=True)
@@ -182,7 +183,9 @@ class CombinedDirectoryService:
         for d in parts:
             for rx in d.receivers:
                 receivers.setdefault(rx.address, rx)
-        sources = " + ".join(d.source for d in parts)
+        for rx in self.extra:                      # receivers neither list has
+            receivers.setdefault(rx.address, rx)
+        sources = " + ".join([d.source for d in parts] + ([self.extra_source] if self.extra else []))
         if errors:
             sources += " " + _("(the other list is not available now)")
         return Directory(tuple(receivers.values()), min(d.fetched_at for d in parts), sources,

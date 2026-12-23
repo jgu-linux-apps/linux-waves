@@ -51,6 +51,10 @@ class Settings:
     noise_gate: bool = True
     echo_cancel: bool = True
     receiver_hush: bool = True       # v0.0.9-2: hiss between calls on a web receiver is played quieter
+    demo_content: bool = False       # v0.0.12: the made-up channels, people and spectrum of the first versions
+    update_check: bool = True        # v0.0.12: ask GitHub once a day whether there is a newer release
+    update_asked_at: float = 0.0     # when it was last asked (Unix time)
+    update_version: str = ""         # the latest release it named
     window_width: int = 1560
     window_height: int = 900
     window_maximized: bool = False
@@ -98,6 +102,11 @@ class Settings:
             top, bottom = -30.0, -125.0
         self.spec_db_top, self.spec_db_bottom = top, bottom
         self.spec_contrast = max(0.4, min(2.5, contrast))
+        try:
+            self.update_asked_at = max(0.0, float(self.update_asked_at))
+        except (TypeError, ValueError):
+            self.update_asked_at = 0.0
+        self.update_version = str(self.update_version or "")[:30]
         self.mic_level = max(0, min(100, int(self.mic_level)))
         self.speaker_level = max(0, min(100, int(self.speaker_level)))
         self.window_width = max(1000, min(8000, int(self.window_width)))

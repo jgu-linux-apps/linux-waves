@@ -9,6 +9,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from modules import updates  # noqa: E402
+from core.events import Topic  # noqa: E402
 from core.i18n import N_, _  # noqa: E402
 from core.paths import AppPaths  # noqa: E402
 from core.version import APP_NAME, VERSION  # noqa: E402
@@ -54,6 +56,27 @@ class PreferencesDialog(Adw.PreferencesDialog):
         net.add(self.map_row)
         page.add(net)
 
+        demo = Adw.PreferencesGroup(title=_("Demonstration content"))
+        self.demo_row = Adw.SwitchRow(title=_("Show made-up channels and spectrum"), active=ctx.settings.demo_content,
+                                      subtitle=_("The demo panel of the first versions: invented channels and people, "
+                                                 "labelled DEMO. Nothing in it is real. Applied after restarting."))
+        self.demo_row.connect("notify::active", self._demo_changed)
+        demo.add(self.demo_row)
+        page.add(demo)
+
+        news = Adw.PreferencesGroup(title=_("Updates"))
+        self.update_row = Adw.SwitchRow(title=_("Tell me about new versions"), active=ctx.settings.update_check,
+                                        subtitle=_("Asks GitHub once a day for the number of the latest release. Nothing is "
+                                                   "downloaded or installed by itself."))
+        self.update_row.connect("notify::active", self._update_changed)
+        news.add(self.update_row)
+        self.check_row = Adw.ActionRow(title=_("Installed version: {number}").format(number=VERSION))
+        self.check_btn = Gtk.Button(label=_("Check now"), valign=Gtk.Align.CENTER, sensitive=ctx.runner is not None)
+        self.check_btn.connect("clicked", self._check_update)
+        self.check_row.add_suffix(self.check_btn)
+        news.add(self.check_row)
+        page.add(news)
+
         paths = AppPaths.default()
         data = Adw.PreferencesGroup(title=_("Data"),
                                     description=_("Linux Waves stores files only in these folders. No account, "
@@ -64,17 +87,16 @@ class PreferencesDialog(Adw.PreferencesDialog):
         page.add(data)
 
         about = Adw.PreferencesGroup(title=_("What is real in this version"))
-        about.add(Adw.ActionRow(title=_("WORLD SDR (KiwiSDR, OpenWebRX)"),
+        about.add(Adw.ActionRow(title=_("Listening (KiwiSDR, OpenWebRX)"),
                                 subtitle=_("Real audio from the receiver you choose: from the public list "
                                            "(downloaded only when you open it) or by typing its address. "
-                                           "No receiver is scanned or contacted automatically.")))
-        about.add(Adw.ActionRow(title=_("WORLD PTT (Mumble)"),
+                                           "While Listen is open, a few nearby receivers are asked whether they have a free place.")))
+        about.add(Adw.ActionRow(title=_("Talking (Mumble, FRN)"),
                                 subtitle=_("Real conversations on the voice server you choose, over the internet. "
                                            "The microphone is open only while you hold TALK.")))
         about.add(Adw.ActionRow(title=_("Demonstration"),
-                                subtitle=_("Channels before you connect, map stations and links, and the "
-                                           "spectrum/waterfall are still demo data. Nothing is ever transmitted "
-                                           "over radio.")))
+                                subtitle=_("Made-up channels, people and a synthetic spectrum appear only when you switch them "
+                                           "on under “Demonstration content”, made-up map stations only without live data.")))
         page.add(about)
         self.add(page)
 
@@ -87,6 +109,34 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self.ctx.settings.map_live_data = row.get_active()
         self.ctx.save_settings()
         self.add_toast(Adw.Toast(title=_("Restart Linux Waves to change the map")))
+
+    def _update_changed(self, row: Adw.SwitchRow, _p: object) -> None:
+        self.ctx.settings.update_check = row.get_active()
+        self.ctx.save_settings()
+        self.ctx.bus.publish(Topic.UPDATE, self.ctx.settings.update_version)
+
+    def _check_update(self, btn: Gtk.Button) -> None:
+        btn.set_sensitive(False)
+        self.check_row.set_subtitle(_("Asking GitHub…"))
+        self.ctx.check_update(self._update_answer)
+
+    def _update_answer(self, version: str | None) -> None:
+        self.check_btn.set_sensitive(True)
+        if version is None:
+            text = _("GitHub did not answer. Try again later.")
+        elif updates.is_newer(version):
+            text = _("Version {number} is out").format(number=version)
+            link = Gtk.LinkButton(uri=updates.PAGE_URL, label=_("Download"), valign=Gtk.Align.CENTER)
+            self.check_btn.set_visible(False)
+            self.check_row.add_suffix(link)
+        else:
+            text = _("You have the latest version")
+        self.check_row.set_subtitle(text)
+
+    def _demo_changed(self, row: Adw.SwitchRow, _p: object) -> None:
+        self.ctx.settings.demo_content = row.get_active()
+        self.ctx.save_settings()
+        self.add_toast(Adw.Toast(title=_("Restart Linux Waves to change the demonstration content")))
 
     def _lang_changed(self, row: Adw.ComboRow, _p: object) -> None:
         idx = row.get_selected()
@@ -101,8 +151,8 @@ def show_about(parent: Gtk.Widget | None) -> None:
         application_name=APP_NAME, application_icon="linux-waves",
         version=VERSION, developer_name="JGu",
         comments=_("Global radio communication and SDR platform for Ubuntu.") + "\n" +
-        _("WORLD PTT talks with real people on a Mumble voice server you choose; WORLD SDR plays real audio "
-          "from a KiwiSDR or OpenWebRX receiver you choose. Nothing is ever transmitted over radio.") + "\n\n" +
+        _("Listen plays real audio from a public receiver you choose; Talk connects you with real people on a voice "
+          "server you choose. Linux Waves never keys a radio itself; servers linked to radio gateways are marked.") + "\n\n" +
         _("Keyboard: hold Space to talk • Ctrl+, Settings • F1 Help • Ctrl+Q Quit") + "\n" +
         _("Map: drag to pan, scroll or +/− to zoom, click a station for details."),
         website="https://github.com/jgu-linux-apps/linux-waves",

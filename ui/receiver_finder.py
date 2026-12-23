@@ -41,7 +41,8 @@ SERVICE_ROWS = 40       # nearest receivers listed for a service
 
 class ReceiverFinder(Gtk.Box):
     def __init__(self, ctx: "AppContext", on_connect: Callable[[PublicReceiver], None], listen: "ListenBar",
-                 on_voice_servers: Callable[[], None] | None = None) -> None:
+                 on_voice_servers: Callable[[], None] | None = None,
+                 on_back: Callable[[], None] | None = None) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, css_classes=["lw-panel"])
         self.ctx = ctx
         self.listen = listen                      # its answers about bands and its place are shared
@@ -63,6 +64,11 @@ class ReceiverFinder(Gtk.Box):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_start=14, margin_end=14,
                       margin_top=12, margin_bottom=10, vexpand=True)
         top = Gtk.Box(spacing=8)
+        if on_back is not None:
+            self.back_btn = Gtk.Button(icon_name="go-previous-symbolic", css_classes=["lw-overlay-btn"],
+                                       valign=Gtk.Align.CENTER, tooltip_text=_("Back to the start page"))
+            self.back_btn.connect("clicked", lambda _b: on_back())
+            top.append(self.back_btn)
         top.append(Gtk.Label(label=_("Find receivers"), xalign=0, hexpand=True, css_classes=["lw-listen-q"]))
         if on_voice_servers is not None:
             voice = Gtk.Button(label=_("Voice servers…"), css_classes=["lw-chip"],
@@ -263,7 +269,7 @@ class ReceiverFinder(Gtk.Box):
             name = st.info.name if st.info is not None and st.info.name else st.address
             self.say(f"{name}: {st.message} " + _("Pick another one from the list."), "bad")
         elif st.status is ReceiverStatus.CONNECTED:
-            self.say(_("You are listening. The frequency and the bands are in WORLD SDR."), "good")
+            self.say(_("You are listening. The frequency and the bands are under “Show spectrum”."), "good")
         elif st.status in (ReceiverStatus.CHECKING, ReceiverStatus.CONNECTING):
             self.say(_("Connecting…"), "busy")
 

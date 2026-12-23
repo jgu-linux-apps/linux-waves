@@ -88,7 +88,7 @@ def status_text(st: ServerStatus | None, pinging: bool) -> tuple[str, str, list[
 
 class ServerFinder(Adw.Dialog):
     def __init__(self, ctx: "AppContext", on_connect: Callable[[VoiceServer, str, str, bool], None],
-                 country: str = "") -> None:
+                 country: str = "", own_address: bool = False) -> None:
         super().__init__(title=_("Find a voice server"), content_width=820, content_height=720)
         self.ctx = ctx
         self._on_connect = on_connect
@@ -141,8 +141,10 @@ class ServerFinder(Adw.Dialog):
         other.append(actions)
         self.error = Gtk.Label(xalign=0, wrap=True, css_classes=["error"], visible=False)
         other.append(self.error)
-        self.other = Gtk.Expander(label=_("Other server…"), child=other, expanded=False)
+        self.other = Gtk.Expander(label=_("Other server…"), child=other, expanded=own_address)
         box.append(self.other)
+        if own_address:
+            self.set_focus(self.address)
 
         box.append(Gtk.Label(xalign=0, wrap=True, css_classes=["lw-note"], label=_(
             "Talking goes over the internet to the chosen server; Linux Waves never transmits on radio itself. "

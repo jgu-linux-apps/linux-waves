@@ -69,11 +69,12 @@ CATEGORIES: tuple[Category, ...] = (
              ((1.8e6, 29.7e6), (144e6, 146e6), (430e6, 440e6)), "FM",
              (Channel(145.5e6, N_("145.500 MHz – 2 m FM calling"), "FM"),
               Channel(433.5e6, N_("433.500 MHz – 70 cm FM calling"), "FM")), short=N_("2 m, 70 cm, short wave")),
-    Category("pmr", N_("PMR446"), "lw-walkie-symbolic",
-             N_("Licence-free walkie-talkies: 446.0–446.2 MHz, FM, 16 channels. Short range, so only a "
-                "receiver close to you hears them."),
-             ((446.0e6, 446.2e6),), "FM",
-             tuple(Channel(446.00625e6 + i * 12_500, f"PMR {i + 1}", "FM") for i in range(8)), short=N_("walkie-talkies")),
+    Category("pmr", N_("CB and PMR"), "lw-walkie-symbolic",
+             N_("Drivers on CB (27 MHz, AM in Poland, channel 19) and licence-free PMR446 walkie-talkies (446.0–446.2 MHz, "
+                "FM). Both have a short range: you hear what is near the receiver."),
+             ((446.0e6, 446.2e6), (26.96e6, 27.41e6)), "FM",
+             tuple(Channel(446.00625e6 + i * 12_500, f"PMR {i + 1}", "FM") for i in range(8))
+             + (Channel(27.18e6, N_("CB channel 19 – drivers (27.180 MHz)"), "AM"),), short=N_("drivers, walkie-talkies")),
     Category("sat", N_("Satellites"), "lw-satellite-symbolic",
              N_("Weather and amateur satellites: 137–138 MHz and the 2 m / 70 cm satellite segments. Heard only "
                 "while a satellite passes over the receiver, for a few minutes."),

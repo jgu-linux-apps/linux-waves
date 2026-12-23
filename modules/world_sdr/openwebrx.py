@@ -209,7 +209,18 @@ async def _default_fetch(base: str) -> str:
 
 
 def _default_connect(uri: str):
-    from websockets.asyncio.client import connect
+    from websockets.asyncio.client import connect as plain
+
+    class connect(plain):
+        def process_redirect(self, exc):
+            """Receivers that moved to https answer with an https:// address, which the library does not take as a
+            WebSocket one. It still decides whether the redirect is safe (never from wss to ws)."""
+            headers = getattr(getattr(exc, "response", None), "headers", None)
+            target = headers.get("Location") if headers is not None else None
+            if target and target.lower().startswith("http"):
+                del headers["Location"]
+                headers["Location"] = "ws" + target[4:]
+            return super().process_redirect(exc)
     # the server pings every 30 s; the library answers pings by itself
     return connect(uri, open_timeout=OPEN_TIMEOUT_S, ping_interval=None, compression=None, max_size=2 ** 21,
                    user_agent_header=f"{APP_NAME.replace(' ', '')}/{VERSION}")
@@ -320,7 +331,8 @@ class OpenWebRXReceiver(ReceiverBackend):
         mode = mode if mode in OWRX_MODES else "AM"
         self._set(status=ReceiverStatus.CHECKING, address=base, message=_("Checking the receiver…"),
                   frequency_khz=frequency_khz, mode=mode, rssi_dbm=None, rssi_db=None, info=None,
-                  sample_rate=0.0, band_id="", band_name="", band_lo_hz=0.0, band_hi_hz=0.0, bookmarks=())
+                  sample_rate=0.0, band_id="", band_name="", band_lo_hz=0.0, band_hi_hz=0.0, bookmarks=(),
+                  band_refused=False)
         try:
             info = await probe_status(base, self._fetch)
         except ProbeError as exc:
@@ -378,6 +390,8 @@ class OpenWebRXReceiver(ReceiverBackend):
         every listener. With a frequency: go there instead of the band's start frequency."""
         if self._ws is None or not any(pid == band_id for pid, _n in self.profiles):
             raise ValueError(_("This receiver has no such band"))
+        if self.state.band_refused:
+            self._set(band_refused=False)
         self._target = (frequency_khz * 1000, mode if mode in OWRX_MODES else "AM") if frequency_khz else None
         self._want_start_freq = True
         await self._send({"type": "selectprofile", "params": {"profile": band_id}})
@@ -487,6 +501,9 @@ class OpenWebRXReceiver(ReceiverBackend):
             return True
         if kind == "demodulator_error":
             self._set(message=_("The receiver could not start this mode: {reason}").format(reason=_text(value, 160)))
+        elif kind == "log_message" and "locked" in _text(value, 160).casefold():
+            self._target = None
+            self._set(band_refused=True, message=_("This receiver's tuner is locked: its band cannot be changed."))
         elif kind == "config" and isinstance(value, dict):
             await self._on_config(value)
         elif kind == "profiles" and isinstance(value, list):

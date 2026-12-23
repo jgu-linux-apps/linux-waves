@@ -25,6 +25,7 @@ from modules.world_ptt.demo_backend import DemoPTTBackend  # noqa: E402
 from modules.world_sdr.directory import DirectoryCache, DirectoryService  # noqa: E402
 from modules.world_sdr.kiwisdr import KiwiSDRReceiver  # noqa: E402
 from modules.world_sdr.openwebrx import OpenWebRXReceiver  # noqa: E402
+from modules.world_sdr.checked import EXTRA, EXTRA_SOURCE  # noqa: E402
 from modules.world_sdr.receiverbook import (CombinedDirectoryService, ReceiverbookCache,  # noqa: E402
                                             ReceiverbookService)
 from modules.world_sdr.router import ReceiverRouter  # noqa: E402
@@ -107,7 +108,8 @@ def build_context(paths: AppPaths) -> AppContext:
         ctx.receiver.spectrum_enabled = ctx.settings.analyzer_enabled
     ctx.directory_service = CombinedDirectoryService(
         DirectoryService(DirectoryCache(paths.directory_cache)),
-        ReceiverbookService(ReceiverbookCache(paths.directory_cache.with_name("receiverbook.json"))))
+        ReceiverbookService(ReceiverbookCache(paths.directory_cache.with_name("receiverbook.json"))),
+        EXTRA, EXTRA_SOURCE)
     return ctx
 
 
@@ -154,6 +156,8 @@ class LinuxWavesApp(Adw.Application):
             smoke = os.environ.get("LINUX_WAVES_SMOKE_SECONDS")
             if smoke:            # used by tests/test_launch.py: start, run briefly, quit cleanly
                 GLib.timeout_add(int(float(smoke) * 1000), self._smoke_quit)
+            else:
+                GLib.timeout_add_seconds(5, lambda: self.ctx.check_update_daily() and False)
         self.window.present()
 
     def _smoke_quit(self) -> bool:

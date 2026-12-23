@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.0.12 – 2026-12-23
+
+### Changed
+- The app opens on **Listen**: three cards (railway, ports and ships, airports) with a moving picture, a large button
+  and the places nearest to you. Each card says whether the receiver has a free place **before** you click. The tabs are
+  now Listen, Talk and Map. The receiver finder opens from *All receivers*, the spectrum, tuning and frequency from
+  *Show spectrum*; nothing was removed.
+- One now-playing bar along the bottom: what plays, the sound level, volume, and one button, Stop or Play again.
+- The TALK key is only in Talk (and on the map while you are on a voice server). It appears after joining a server;
+  leaving the page ends talking. Space keeps its normal meaning elsewhere.
+- Talk is a page of its own: three cards (in Polish, CB radio, the world) with the number of people on each server, all
+  servers, and your own address. After joining: rooms on the left, the large key in the middle, who is there and who
+  talks on the right. Noise and echo reduction and the other rare settings are under a fold.
+- Made-up channels, people and the synthetic spectrum are off. Settings → *Demonstration content* brings them back.
+- Lines that are or may be digital are at the end of the railway list with a warning.
+
+### Added
+- Free, full or no answer on every card: while Listen is open the app asks a few nearby receivers whether they have a
+  place, without playing or retuning anything.
+- *Play when a place is free* asks a full receiver once a minute and starts playing when somebody leaves.
+- When everything nearby is full, the card offers a farther receiver and names the place. It never goes there by itself.
+- Almost always works: *Radio amateurs*, *CB and PMR* (CB channel 19 is new) and *World radio*, which plays a short-wave
+  broadcast band and goes on to the next receiver when one is full or ends the visit at once.
+- Six moving pictures, livelier where somebody talks. They stop when they are not visible and when animations are turned
+  off in the system.
+- Once a day the app asks GitHub for the number of the latest release. A newer one is shown at the bottom right, with a
+  link to its page; nothing is downloaded or installed by itself. Settings → *Updates* has *Check now* and the switch.
+- The bar says why it is silent: "Quiet on the channel. Last voice: 2 min ago", or that the line may be digital.
+- The large Listen button follows the voice from the start and tries the next place when no receiver has the first.
+- When a receiver is full or does not answer, the next one nearby that has the same band is tried, each once.
+- Railway lines of all Poland, not only around Gdańsk: 160 more sections with their channel. The nearest ones are
+  listed; a receiver near any point of the line counts. Lines that went over to digital GSM-R are marked.
+- *Listen* for the railway looks up to 150 km away and says near which town the receiver stands.
+- Three public receivers that the downloaded lists lack (Krosno, Gorlice, Bogdaniec).
+- Receivers known to have the wanted band are asked first, ones that were full a moment ago last.
+
+### Fixed
+- Receivers that had moved to https (three in Poland) never connected.
+- A receiver whose tuner is locked played another band and the search ended there. It now says so and goes on.
+- "Users 0/5" was shown for receivers before they had told how many people listen.
+- Near the eastern border (Suwałki) there was no railway at all.
+- After a change of the place, the railway search still used receivers near the previous one.
+- In a 1100 px window labels were cut and an open station list pushed the tuning dial out of the window.
+- The public receiver list could be downloaded twice at the same time.
+
 ## 0.0.11 – 2026-12-23
 
 ### Added

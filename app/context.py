@@ -3,9 +3,12 @@ build a context with fakes (in-memory settings, manual scheduler, no async threa
 from __future__ import annotations
 
 import logging
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from modules import updates
 from core.asyncrunner import AsyncRunner
 from core.config import Settings, SettingsStore
 from core.contracts import AudioSink, PTTBackend, ReceiverBackend, SDRBackend
@@ -54,6 +57,7 @@ class AppContext:
     _ptt_connecting: Any = None
     server_status: dict = field(default_factory=dict)   # address -> ServerStatus (last ping)
     spectrum_source: SpectrumSource = field(default_factory=SpectrumSource)
+    _directory_waiters: list | None = None         # callbacks of a list download that is running
 
     # ---------------------------------------------------------------- start / stop
     def start(self) -> None:
@@ -124,6 +128,35 @@ class AppContext:
         if st is not None and st.info is not None and st.info.kind:
             return st.info.kind
         return "kiwisdr"
+
+    # ---------------------------------------------------------------- newer release on GitHub (v0.0.12)
+    def newer_version(self) -> str:
+        """The release to tell the user about, "" when this one is the latest known."""
+        v = self.settings.update_version
+        return v if self.settings.update_check and updates.is_newer(v) else ""
+
+    def check_update_daily(self) -> None:
+        age = time.time() - self.settings.update_asked_at
+        if self.settings.update_check and not 0 <= age < updates.ASK_AGAIN_S:
+            self.check_update()
+
+    def check_update(self, done: Callable[[str | None], None] | None = None) -> None:
+        """Ask now; ``done`` gets the latest number, or None when GitHub could not be asked."""
+        if self.runner is None:
+            return
+
+        def answered(version: str) -> None:
+            self.settings.update_asked_at, self.settings.update_version = time.time(), version
+            self.save_settings()
+            self.bus.publish(Topic.UPDATE, version)
+            if done is not None:
+                done(version)
+
+        def failed(exc: BaseException) -> None:
+            log.info("No answer about a newer version: %s", exc)       # tried again at the next start
+            if done is not None:
+                done(None)
+        self.runner.submit(updates.latest(), on_done=answered, on_error=failed)
 
     def _set_spectrum_source(self, src: SpectrumSource) -> None:
         self.spectrum_source = src             # read by the async pump; a plain attribute swap
@@ -305,12 +338,22 @@ class AppContext:
         """Download (or reuse the cached) public KiwiSDR list. Only called after a user action."""
         if self.directory_service is None or self.runner is None:
             return False
+        if self._directory_waiters is not None and not force:
+            self._directory_waiters.append((on_done, on_error))      # one download, however many ask for it
+            return True
+        waiters = self._directory_waiters = [(on_done, on_error)]
+
+        def finish(which: int, value) -> None:
+            if self._directory_waiters is waiters:
+                self._directory_waiters = None
+            for callbacks in waiters:
+                callbacks[which](value)
 
         def done(d) -> None:
             self.directory = d
             self.bus.publish(Topic.DIRECTORY_LOADED, d)
-            on_done(d)
-        self.runner.submit(self.directory_service.load(force), on_done=done, on_error=on_error)
+            finish(0, d)
+        self.runner.submit(self.directory_service.load(force), on_done=done, on_error=lambda e: finish(1, e))
         return True
 
     # ---------------------------------------------------------------- WORLD PTT over Mumble
@@ -349,6 +392,10 @@ class AppContext:
         return True
 
     # ---------------------------------------------------------------- live map data
+    def demo(self) -> bool:
+        """The made-up channels, people and spectrum: only when asked for in Settings, or without any network."""
+        return self.settings.demo_content or self.runner is None
+
     def map_live(self) -> bool:
         """Real data on the map (voice servers, KiwiSDR receivers) instead of the demo stations."""
         return bool(self.settings.map_live_data) and self.runner is not None

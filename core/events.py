@@ -25,6 +25,7 @@ class Topic:
     RADIO_STATE = "ptt.radio.state"            # RadioState
     STATION_SELECTED = "map.station.selected"  # Station | None
     SPECTRUM_FRAME = "sdr.spectrum.frame"      # SpectrumFrame
+    UPDATE = "app.update"                      # str: number of the latest release on GitHub
     SPECTRUM_SOURCE = "sdr.spectrum.source"    # SpectrumSource: real/demo/off and why
     SDR_MODE = "sdr.mode"                      # str: AM/FM/USB/LSB/CW
     AUDIO_SETTINGS = "audio.settings"          # AudioSettings (demo only)
