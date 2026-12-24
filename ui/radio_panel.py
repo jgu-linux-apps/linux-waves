@@ -92,7 +92,7 @@ class RadioPanel(Gtk.Box):
                                           "stored or sent."), notify=False)
         self.monitor.set_sensitive(on_mic_monitor is not None and live_audio)
         self.hush = self._switch(extra, 5, "audio-volume-low-symbolic", _("Quieter receiver hiss"), audio.receiver_hush,
-                                 tip=_("Between calls on a web receiver the hiss is played much quieter. A station that "
+                                 tip=_("Between calls on a web receiver the hiss is played quieter. A station that "
                                        "speaks is played at full volume. Only your playback changes: nothing is "
                                        "sent to the receiver."))
         self.monitor.connect("notify::active", self._monitor_toggled)

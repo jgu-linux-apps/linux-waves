@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.14 – 2026-12-24
+
+### Changed
+- *Quieter receiver hiss* is gentler: the hiss between calls is played at 18 % instead of 5 %, so the receiver is still
+  heard, and so is a voice that is mistaken for hiss.
+
+### Fixed
+- Weak voices under hiss were often taken for hiss and turned down with it. More of them are now played at full volume.
+
 ## 0.0.13 – 2026-12-24
 
 ### Added

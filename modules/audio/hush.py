@@ -1,4 +1,4 @@
-"""Quieter hiss between calls on a web receiver (v0.0.9-2).
+"""Quieter hiss between calls on a web receiver (v0.0.9-2, gentler since v0.0.14).
 
 On FM (ports, railway) an empty channel is loud hiss, and OpenWebRX's audio levelling makes it as loud as speech
 or louder. What gives the hiss away is the sound itself: it is perfectly even, while a station that transmits,
@@ -24,10 +24,11 @@ from core.contracts import AudioSink
 
 log = logging.getLogger(__name__)
 
-QUIET_GAIN = 0.05      # hiss is turned down to this (-26 dB), never off: the user still hears the receiver is there
+QUIET_GAIN = 0.18      # hiss is turned down to this (-15 dB, about a third as loud): a voice taken for hiss is still heard
 BLOCK_S = 0.01         # loudness is taken every 10 ms…
 WINDOW_BLOCKS = 25     # …and its spread over the last 250 ms tells hiss from a transmission
-EVEN = 0.25            # spread (std / mean) below this is hiss
+EVEN = 0.21            # spread (std / mean) below this is hiss (usually 0.10, own USB receiver 0.14, rarely 0.20); a weak
+                       # FM voice under hiss moves between 0.14 and 0.27
 HANG_S = 1.0           # stays loud this long after the last sign of a station: pauses between words are not cut
 MARGIN_DB = 6.0        # a signal level this far above the noise floor is a station, at once
 LEVELS_S = 60.0        # the noise floor is a low percentile of the last minute of levels…

@@ -391,9 +391,9 @@ CATALOG: dict[str, str] = {
         "Bramka szumów i usuwanie echa działają na Twój głos podczas rozmowy na serwerze. Ciszej szum odbiornika "
         "działa tylko na to, co słyszysz. Ustawienia dźwięku systemu nigdy nie są zmieniane.",
     "Quieter receiver hiss": "Ciszej szum odbiornika",
-    "Between calls on a web receiver the hiss is played much quieter. A station that speaks is played at full volume. "
+    "Between calls on a web receiver the hiss is played quieter. A station that speaks is played at full volume. "
     "Only your playback changes: nothing is sent to the receiver.":
-        "Między rozmowami szum z odbiornika internetowego gra dużo ciszej. Stacja, która mówi, gra pełną głośnością. "
+        "Między rozmowami szum z odbiornika internetowego gra ciszej. Stacja, która mówi, gra pełną głośnością. "
         "Zmienia się tylko to, co Ty słyszysz: nic nie jest wysyłane do odbiornika.",
     "{label}: applied to your voice on voice servers": "{label}: działa na Twój głos na serwerach rozmów",
     # v0.0.4 – live map, more servers

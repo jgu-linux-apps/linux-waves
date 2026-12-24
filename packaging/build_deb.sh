@@ -42,34 +42,16 @@ Description: Linux Waves - global radio communication and SDR platform
  map. With a spectrum analyzer and waterfall, in Aurora Dark and Light.
  With your own RTL-SDR USB receiver it plays railway, ports and airports
  around you without the internet.
+ Version 0.0.14 turns the hiss between calls down less and takes weak voices
+ for hiss far less often.
  Version 0.0.13 works around any city in the world, lists short-wave stations
  that are on the air now, and supports an RTL-SDR USB receiver (not yet tried
  on real hardware).
- Version 0.0.12 opens on Listen: cards for railway, ports and airports that
- say whether a receiver has a free place, railway lines of all Poland, a new
- Talk page, and a daily check for a newer release on GitHub.
- Version 0.0.11 has a tab for finding receivers: it asks the nearest ones
- which of them have airports, ports or railway, and knows Polish city names.
- Version 0.0.10 plays the hiss between calls on FM channels and the airband
- much quieter, only for the user.
- Version 0.0.9 has a readable world map with grouped receivers, a large
- now-playing card with Connect and Disconnect, and one source at a time.
- Version 0.0.8 lists airports (civil and military), Polish ports and railway
- lines near you with their frequencies and tunes a public receiver to them.
- Version 0.0.6 added OpenWebRX (VHF/UHF) receivers, a "What do you
- want to listen to?" view (airports, ports, railway, radio amateurs,
- PMR446, satellites) with the receivers nearest to you, a radio-style
- tuning dial and an optional scan that stops on a signal.
- Version 0.0.5 added a Polish radio community catalogue, the real
- spectrum and waterfall from the connected KiwiSDR receiver, a warning
- before talking on servers linked to radio gateways, and a Free Radio
- Network (FRN) client: log in with your own FRN account (password kept
- in the GNOME keyring), listen to the net and talk with push-to-talk.
- Since 0.0.3 it talks for real: push-to-talk voice over the internet with
+ Talking is push-to-talk voice over the internet with
  people on a Mumble voice server the user chooses (a short checked list,
  live user counts, or any address), with Opus audio, noise suppression and
  the microphone open only while TALK is held. It also receives real audio
- from KiwiSDR receivers (public list on request) and speaks Polish and
+ from KiwiSDR and OpenWebRX receivers and speaks Polish and
  English. The app never keys a radio itself; on servers linked to radio
  gateways your voice can go on air through those gateways, and the app
  asks before your first transmission there.
